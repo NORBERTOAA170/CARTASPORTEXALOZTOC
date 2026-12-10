@@ -1,18 +1,16 @@
 import datetime as dt
-from zoneinfo import ZoneInfo
 import os
 import tempfile
+from zoneinfo import ZoneInfo
 import requests
 import streamlit as st
 
-# Supabase SDK para sincronización en la nube
 try:
     from supabase import create_client
     SUPABASE_DISPONIBLE = True
 except ImportError:
     SUPABASE_DISPONIBLE = False
 
-# Librerías de QR y PDF
 try:
     from fpdf import FPDF
     FPDF_DISPONIBLE = True
@@ -25,18 +23,17 @@ try:
 except ImportError:
     QRCODE_DISPONIBLE = False
 
-# ================= CONFIGURACIÓN DE LA PÁGINA =================
 st.set_page_config(
     page_title="Carta Porte - Gas Xaloztoc",
     layout="wide"
 )
 
 CONTRASENA_XALOZTOC = "XALOZTOC"
-CARPETA_XALOZTOC = r"C:\Users\SISTEMA NAUPA\Desktop\Cartas porte Xaloztoc"
+RUTA_LOCAL_XALOZTOC = r"C:\Users\SISTEMA NAUPA\Desktop\Cartas porte Xaloztoc"
 
-# ================= CREDENCIALES DE SUPABASE =================
-SUPABASE_URL = "https://qikmlgbnwbdmuqziemia.supabase.co"
-SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFpa21sZ2Jud2JkbXVxemllbWlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1MTg0NzUsImV4cCI6MjEwODA5NDQ3NX0.s7J6uZxohN49BocGUwBqc02S7jZFbMOoeF9Om-DYTfQ"
+SUPABASE_URL = "https://unjvdwolxsxsakvbroxt.supabase.co"
+SUPABASE_KEY = "sb_publishable_bzvU-oe_TEAhzb3ewbhkHA_xrtAyI5G"
+
 
 @st.cache_resource
 def init_supabase():
@@ -47,38 +44,44 @@ def init_supabase():
             return None
     return None
 
+
 supabase = init_supabase()
 
-# ================= LOCALIZACIÓN DEL LOGO =================
-def obtener_ruta_logo_xaloztoc():
-    carpetas_busqueda = [
-        CARPETA_XALOZTOC,
-        os.path.dirname(os.path.abspath(__file__)),
-        os.getcwd()
-    ]
-    extensiones = [".png", ".jpg", ".jpeg", ".webp"]
-    nombres_base = ["Logo Xaloztoc", "logo xaloztoc", "LOGO XALOZTOC", "logo_xaloztoc"]
+TABLA_FOLIOS = "folios_xaloztoc"
+TABLA_CARTAS = "cartas_xaloztoc"
+TABLA_CATALOGO = "catalogo_choferes_xaloztoc"
 
-    for carpeta in carpetas_busqueda:
+
+def obtener_ruta_logo_xaloztoc():
+    try:
+        dir_script = os.path.dirname(os.path.abspath(__file__))
+    except Exception:
+        dir_script = ""
+
+    carpetas = [dir_script, os.getcwd(), RUTA_LOCAL_XALOZTOC]
+    extensiones = [".png", ".jpg", ".jpeg", ".webp"]
+    nombres = ["Logo Xaloztoc", "logo xaloztoc", "LOGO XALOZTOC", "logo_xaloztoc", "logo"]
+
+    for carpeta in carpetas:
         if not carpeta or not os.path.isdir(carpeta):
             continue
-        for base in nombres_base:
+        for nombre in nombres:
             for ext in extensiones:
-                candidato = os.path.join(carpeta, f"{base}{ext}")
-                if os.path.exists(candidato):
-                    return candidato
+                ruta = os.path.join(carpeta, f"{nombre}{ext}")
+                if os.path.exists(ruta):
+                    return ruta
         try:
             for archivo in os.listdir(carpeta):
-                nombre_sin_ext, ext = os.path.splitext(archivo)
-                if nombre_sin_ext.strip().lower() == "logo xaloztoc" and ext.lower() in extensiones:
+                base, ext = os.path.splitext(archivo)
+                if base.strip().lower() in {"logo xaloztoc", "logo_xaloztoc"} and ext.lower() in extensiones:
                     return os.path.join(carpeta, archivo)
         except Exception:
             pass
     return None
 
+
 RUTA_LOGO = obtener_ruta_logo_xaloztoc()
 
-# ================= ESTADO LOCAL DE PRUEBA =================
 if "auth_xaloztoc" not in st.session_state:
     st.session_state.auth_xaloztoc = False
 
@@ -91,12 +94,8 @@ if "historial_local_xaloztoc" not in st.session_state:
 if "folio_local_xaloztoc" not in st.session_state:
     st.session_state.folio_local_xaloztoc = 0
 
-# ================= FUNCIONES DE DATOS (SUPABASE + RESPALDO LOCAL) =================
-TABLA_FOLIOS = "folios_xaloztoc"
-TABLA_CARTAS = "cartas_xaloztoc"
-TABLA_CATALOGO = "catalogo_choferes_xaloztoc"
 
-def obtener_siguiente_folio():
+def siguiente_folio_supabase():
     if supabase is not None:
         try:
             res = supabase.table(TABLA_FOLIOS).select("ultimo_folio").eq("id", 1).execute()
@@ -111,25 +110,31 @@ def obtener_siguiente_folio():
     st.session_state.folio_local_xaloztoc += 1
     return f"{st.session_state.folio_local_xaloztoc:07d}"
 
-def guardar_carta(datos):
+
+def guardar_carta_supabase(datos):
     guardado_nube = False
     if supabase is not None:
         try:
-            supabase.table(TABLA_CARTAS).insert(datos).execute()
+            res = supabase.table(TABLA_CARTAS).insert(datos).execute()
+            if res.data:
+                datos = {**datos, "id": res.data[0].get("id")}
             guardado_nube = True
-        except Exception:
+        except Exception as e:
+            st.error(f"Error al guardar en Supabase: {e}")
             guardado_nube = False
 
     st.session_state.historial_local_xaloztoc.insert(0, datos)
-    return True, guardado_nube
+    return guardado_nube
 
-def cargar_historial():
+
+def cargar_historial_supabase():
     cartas_nube = []
     if supabase is not None:
         try:
             resp = supabase.table(TABLA_CARTAS).select("*").order("id", desc=True).execute()
-            if resp.data:
+            if resp.data is not None:
                 cartas_nube = resp.data
+                return cartas_nube
         except Exception:
             pass
 
@@ -140,52 +145,62 @@ def cargar_historial():
             combinado.insert(0, item)
     return combinado
 
-def eliminar_carta(carta_id, folio):
+
+def eliminar_carta_supabase(carta_id, folio):
     if supabase is not None:
         try:
             if carta_id is not None:
                 supabase.table(TABLA_CARTAS).delete().eq("id", carta_id).execute()
-        except Exception:
-            pass
+            elif folio:
+                supabase.table(TABLA_CARTAS).delete().eq("folio", folio).execute()
+        except Exception as e:
+            st.error(f"Error al eliminar en Supabase: {e}")
 
     st.session_state.historial_local_xaloztoc = [
         c for c in st.session_state.historial_local_xaloztoc
         if c.get("id") != carta_id and c.get("folio") != folio
     ]
-    return True
 
-def cargar_catalogo():
+
+def cargar_catalogo_supabase():
     if supabase is not None:
         try:
             resp = supabase.table(TABLA_CATALOGO).select("*").order("id", desc=False).execute()
-            if resp.data is not None and len(resp.data) > 0:
+            if resp.data is not None:
                 return resp.data
         except Exception:
             pass
     return st.session_state.catalogo_local_xaloztoc
 
-def guardar_chofer(datos):
+
+def guardar_chofer_supabase(datos):
     if supabase is not None:
         try:
             supabase.table(TABLA_CATALOGO).insert(datos).execute()
             return True
-        except Exception:
-            pass
+        except Exception as e:
+            st.error(f"Error al guardar operador en Supabase: {e}")
+            return False
 
     nuevo_id = len(st.session_state.catalogo_local_xaloztoc) + 1
-    item = {"id": nuevo_id, **datos}
-    st.session_state.catalogo_local_xaloztoc.append(item)
+    st.session_state.catalogo_local_xaloztoc.append({"id": nuevo_id, **datos})
     return True
 
-def actualizar_chofer(chofer_id, nombre_original, datos):
+
+def actualizar_chofer_supabase(chofer_id, nombre_original, datos):
     if supabase is not None:
         try:
             if chofer_id is not None:
                 res = supabase.table(TABLA_CATALOGO).update(datos).eq("id", chofer_id).execute()
                 if res.data:
                     return True
-        except Exception:
-            pass
+            else:
+                res = supabase.table(TABLA_CATALOGO).update(datos).eq("nombre", nombre_original).execute()
+                if res.data:
+                    return True
+        except Exception as e:
+            st.error(f"Error al actualizar operador en Supabase: {e}")
+            return False
 
     for idx, item in enumerate(st.session_state.catalogo_local_xaloztoc):
         if (chofer_id is not None and item.get("id") == chofer_id) or item.get("nombre") == nombre_original:
@@ -193,14 +208,19 @@ def actualizar_chofer(chofer_id, nombre_original, datos):
             return True
     return False
 
-def eliminar_chofer(chofer_id, nombre):
+
+def eliminar_chofer_supabase(chofer_id, nombre):
     if supabase is not None:
         try:
             if chofer_id is not None:
                 supabase.table(TABLA_CATALOGO).delete().eq("id", chofer_id).execute()
                 return True
-        except Exception:
-            pass
+            else:
+                supabase.table(TABLA_CATALOGO).delete().eq("nombre", nombre).execute()
+                return True
+        except Exception as e:
+            st.error(f"Error al eliminar operador en Supabase: {e}")
+            return False
 
     st.session_state.catalogo_local_xaloztoc = [
         item for item in st.session_state.catalogo_local_xaloztoc
@@ -208,13 +228,14 @@ def eliminar_chofer(chofer_id, nombre):
     ]
     return True
 
-# ================= UTILIDADES DE DIRECCIÓN Y PDF =================
+
 CATALOGO_LOCAL_CP = {
     "91400": {"colonia": "Perote Centro", "municipio": "Perote", "estado": "Veracruz", "pais": "México"},
     "91282": {"colonia": "El Limon", "municipio": "Perote", "estado": "Veracruz Llave", "pais": "México"},
     "91000": {"colonia": "Xalapa Enríquez Centro", "municipio": "Xalapa", "estado": "Veracruz", "pais": "México"},
-    "72000": {"colonia": "Puebla Centro", "municipio": "Puebla", "estado": "Puebla", "pais": "México"}
+    "72000": {"colonia": "Puebla Centro", "municipio": "Puebla", "estado": "Puebla", "pais": "México"},
 }
+
 
 @st.cache_data(show_spinner=False)
 def consultar_cp_mexico(cp):
@@ -224,11 +245,9 @@ def consultar_cp_mexico(cp):
     if cp in CATALOGO_LOCAL_CP:
         return CATALOGO_LOCAL_CP[cp]
     try:
-        url = f"https://api.zippopotam.us/MX/{cp}"
-        resp = requests.get(url, timeout=3.0)
+        resp = requests.get(f"https://api.zippopotam.us/MX/{cp}", timeout=3.0)
         if resp.status_code == 200:
-            data = resp.json()
-            places = data.get("places", [])
+            places = resp.json().get("places", [])
             if places:
                 colonia = places[0].get("place name", "")
                 estado = places[0].get("state", "")
@@ -237,17 +256,24 @@ def consultar_cp_mexico(cp):
         pass
     return {"colonia": "", "municipio": "", "estado": "", "pais": "México"}
 
+
 def safe_str(val):
     if val is None:
         return ""
     texto = str(val).replace("–", "-").replace("—", "-")
     return texto.encode("latin-1", "replace").decode("latin-1")
 
+
 def generar_qr_tempfile(contenido):
     if not QRCODE_DISPONIBLE:
         return None
     try:
-        qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_L, box_size=3, border=1)
+        qr = qrcode.QRCode(
+            version=None,
+            error_correction=qrcode.constants.ERROR_CORRECT_L,
+            box_size=3,
+            border=1,
+        )
         qr.add_data(contenido)
         qr.make(fit=True)
         img = qr.make_image(fill_color="black", back_color="white")
@@ -257,6 +283,7 @@ def generar_qr_tempfile(contenido):
         return tmp.name
     except Exception:
         return None
+
 
 def generar_pdf(d):
     qr_path = None
@@ -381,7 +408,7 @@ def generar_pdf(d):
             pdf.cell(0, 4, safe_str(f"Folio: {folio_val}"), ln=1)
             pdf.set_x(56)
             pdf.set_font("helvetica", "", 7)
-            pdf.cell(0, 4, safe_str("Estatus de Verificación: DOCUMENTO OPERATIVO LOCAL"), ln=1)
+            pdf.cell(0, 4, safe_str("Estatus de Verificación: DOCUMENTO REGISTRADO"), ln=1)
             pdf.set_x(56)
             pdf.cell(0, 4, safe_str(f"Permiso Distribución Gas LP: {d.get('num_permiso_sct', '')}"), ln=1)
             pdf.set_x(56)
@@ -412,6 +439,7 @@ def generar_pdf(d):
             except Exception:
                 pass
 
+
 # ================= SOLO INICIO DE SESIÓN AL ARRANCAR =================
 if not st.session_state.auth_xaloztoc:
     st.markdown(
@@ -421,7 +449,7 @@ if not st.session_state.auth_xaloztoc:
             [data-testid="collapsedControl"] {display: none;}
         </style>
         """,
-        unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
 
     _, col_login, _ = st.columns([1, 1.4, 1])
@@ -444,14 +472,15 @@ if not st.session_state.auth_xaloztoc:
                 st.error("Contraseña incorrecta.")
     st.stop()
 
-# ================= BARRA LATERAL (SOLO TRAS INICIAR SESIÓN) =================
+
+# ================= BARRA LATERAL (TRAS INICIAR SESIÓN) =================
 with st.sidebar:
     if RUTA_LOGO and os.path.exists(RUTA_LOGO):
         st.image(RUTA_LOGO, width=120)
     st.markdown("### Menú Gas Xaloztoc")
     accion = st.radio(
         "Selecciona una opción:",
-        ["Nueva Carta Porte", "Historial de Documentos", "Administrar Catálogo"]
+        ["Nueva Carta Porte", "Historial de Documentos", "Administrar Catálogo"],
     )
     st.markdown("---")
     if st.button("Cerrar Sesión", key="btn_cerrar_xaloztoc", use_container_width=True):
@@ -459,9 +488,9 @@ with st.sidebar:
         st.rerun()
 
 ahora_mx = dt.datetime.now(ZoneInfo("America/Mexico_City"))
-catalogo_activo = cargar_catalogo()
+catalogo_activo = cargar_catalogo_supabase()
 
-# ================= MÓDULO: NUEVA CARTA PORTE =================
+# ================= NUEVA CARTA PORTE =================
 if accion == "Nueva Carta Porte":
     st.title("Gas Xaloztoc - Generador de Carta Porte")
     st.write("Captura los datos del emisor, operador, unidad, ruta y mercancía.")
@@ -491,7 +520,11 @@ if accion == "Nueva Carta Porte":
     with st.container(border=True):
         st.subheader("2. Datos del Operador / Chofer (Figura Transporte)")
         if catalogo_activo:
-            modo_chofer = st.radio("Modo de Selección de Chofer:", ["Catálogo de Operadores", "Personalizado (Manual)"], horizontal=True)
+            modo_chofer = st.radio(
+                "Modo de Selección de Chofer:",
+                ["Catálogo de Operadores", "Personalizado (Manual)"],
+                horizontal=True,
+            )
         else:
             modo_chofer = "Personalizado (Manual)"
             st.caption("Catálogo vacío por ahora: captura el operador aquí o agrégalo en 'Administrar Catálogo'.")
@@ -584,7 +617,7 @@ if accion == "Nueva Carta Porte":
             tipo_modo_destino = st.radio(
                 "Modalidad de Destino:",
                 ["Varios Clientes (Ruta General / Zona Libre)", "Cliente Específico (C.P. / Domicilio)"],
-                index=0
+                index=0,
             )
 
             col_f3, col_f4 = st.columns(2)
@@ -664,11 +697,11 @@ if accion == "Nueva Carta Porte":
                 st.text_input("Peso Total Neto Gas", value=peso_texto, disabled=True)
 
     st.markdown("---")
-    if st.button("Generar y Registrar Carta Porte", key="btn_generar_xaloztoc", type="primary", use_container_width=True):
+    if st.button("Generar y Guardar Carta Porte", key="btn_generar_xaloztoc", type="primary", use_container_width=True):
         if not nombre_chofer or not num_poliza or not desc_mercancia:
             st.warning("Completa al menos el chofer, número de póliza y descripción de mercancía.")
         else:
-            folio_generado = obtener_siguiente_folio()
+            folio_generado = siguiente_folio_supabase()
             datos_carta = {
                 "folio": folio_generado,
                 "nombre_emisor": nombre_emisor,
@@ -697,14 +730,14 @@ if accion == "Nueva Carta Porte":
                 "clave_unidad_sat": clave_unidad_sat,
                 "desc_mercancia": desc_mercancia,
                 "clave_prod_sat": clave_prod_sat,
-                "peso_mercancia": peso_texto
+                "peso_mercancia": peso_texto,
             }
-            _, en_nube = guardar_carta(datos_carta)
+            guardada = guardar_carta_supabase(datos_carta)
             st.session_state.ultima_carta_xaloztoc = datos_carta
-            if en_nube:
-                st.success(f"Carta Porte Folio {folio_generado} registrada en Supabase y localmente.")
+            if guardada:
+                st.success(f"Carta Porte Folio {folio_generado} guardada en Supabase.")
             else:
-                st.success(f"Carta Porte Folio {folio_generado} generada en sesión local de prueba.")
+                st.info(f"Carta Porte Folio {folio_generado} guardada localmente.")
 
     if "ultima_carta_xaloztoc" in st.session_state:
         st.markdown("---")
@@ -718,16 +751,16 @@ if accion == "Nueva Carta Porte":
             file_name=f"Gas_Xaloztoc_Folio_{folio_txt}_{chofer_txt.replace(' ', '_')}.pdf",
             mime="application/pdf",
             key="dl_xaloztoc_actual",
-            use_container_width=True
+            use_container_width=True,
         )
 
-# ================= MÓDULO: HISTORIAL =================
+# ================= HISTORIAL =================
 elif accion == "Historial de Documentos":
     st.title("Gas Xaloztoc - Historial de Cartas Generadas")
-    historial = cargar_historial()
+    historial = cargar_historial_supabase()
 
     if not historial:
-        st.info("No hay cartas registradas en esta prueba local.")
+        st.info("No hay cartas porte registradas todavía.")
     else:
         for idx, carta in enumerate(historial):
             with st.container(border=True):
@@ -745,18 +778,18 @@ elif accion == "Historial de Documentos":
                         file_name=f"Gas_Xaloztoc_Folio_{carta.get('folio', '0000001')}.pdf",
                         mime="application/pdf",
                         key=f"dl_hist_xal_{idx}",
-                        use_container_width=True
+                        use_container_width=True,
                     )
                     with st.expander("Eliminar"):
                         pwd_del = st.text_input("Contraseña", type="password", key=f"pwd_del_xal_{idx}")
                         if st.button("Confirmar Eliminación", key=f"btn_del_xal_{idx}", type="primary"):
                             if pwd_del == CONTRASENA_XALOZTOC:
-                                eliminar_carta(carta.get("id"), carta.get("folio"))
+                                eliminar_carta_supabase(carta.get("id"), carta.get("folio"))
                                 st.rerun()
                             else:
                                 st.error("Contraseña incorrecta.")
 
-# ================= MÓDULO: ADMINISTRAR CATÁLOGO =================
+# ================= ADMINISTRAR CATÁLOGO =================
 elif accion == "Administrar Catálogo":
     st.title("Gas Xaloztoc - Administración de Choferes y Unidades")
     tab_nuevo, tab_editar = st.tabs(["Agregar Nuevo Operador", "Modificar / Eliminar Operador"])
@@ -806,7 +839,7 @@ elif accion == "Administrar Catálogo":
             elif not n_nombre.strip():
                 st.warning("Ingresa el nombre del operador.")
             else:
-                guardar_chofer({
+                ok = guardar_chofer_supabase({
                     "nombre": n_nombre.strip().upper(),
                     "rfc": n_rfc.strip().upper(),
                     "tipo": n_tipo_lic,
@@ -821,10 +854,11 @@ elif accion == "Administrar Catálogo":
                     "cant_30": int(n_cant_30),
                     "aseguradora": n_aseg.strip().upper(),
                     "poliza": n_pol.strip().upper(),
-                    "ruta": n_ruta.strip()
+                    "ruta": n_ruta.strip(),
                 })
-                st.success("Operador guardado.")
-                st.rerun()
+                if ok:
+                    st.success("Operador guardado en Supabase.")
+                    st.rerun()
 
     with tab_editar:
         if not catalogo_activo:
@@ -833,6 +867,7 @@ elif accion == "Administrar Catálogo":
             nombres_ed = [c["nombre"] for c in catalogo_activo]
             sel_ed = st.selectbox("Selecciona operador", options=nombres_ed, key="x_sel_ed")
             datos_ed = next((c for c in catalogo_activo if c["nombre"] == sel_ed), None)
+
             if datos_ed:
                 e_nombre = st.text_input("Nombre Completo", value=datos_ed.get("nombre", ""), key="x_e_nom")
                 e_rfc = st.text_input("RFC", value=datos_ed.get("rfc", ""), key="x_e_rfc")
@@ -848,22 +883,23 @@ elif accion == "Administrar Catálogo":
                         if pwd_ed != CONTRASENA_XALOZTOC:
                             st.error("Contraseña incorrecta.")
                         else:
-                            actualizar_chofer(datos_ed.get("id"), sel_ed, {
-                                **datos_ed,
+                            ok = actualizar_chofer_supabase(datos_ed.get("id"), sel_ed, {
                                 "nombre": e_nombre.strip().upper(),
                                 "rfc": e_rfc.strip().upper(),
                                 "eco": e_eco.strip().upper(),
                                 "placas": e_placas.strip().upper(),
                                 "poliza": e_pol.strip().upper(),
-                                "ruta": e_ruta.strip()
+                                "ruta": e_ruta.strip(),
                             })
-                            st.success("Operador actualizado.")
-                            st.rerun()
+                            if ok:
+                                st.success("Operador actualizado en Supabase.")
+                                st.rerun()
                 with col_u_btn2:
                     if st.button("Eliminar Operador", key="x_btn_del", type="secondary", use_container_width=True):
                         if pwd_ed != CONTRASENA_XALOZTOC:
                             st.error("Contraseña incorrecta.")
                         else:
-                            eliminar_chofer(datos_ed.get("id"), sel_ed)
-                            st.success("Operador eliminado.")
-                            st.rerun()
+                            ok = eliminar_chofer_supabase(datos_ed.get("id"), sel_ed)
+                            if ok:
+                                st.success("Operador eliminado de Supabase.")
+                                st.rerun()
