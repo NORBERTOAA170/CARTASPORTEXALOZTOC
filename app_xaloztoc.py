@@ -94,6 +94,12 @@ if "historial_local_xaloztoc" not in st.session_state:
 if "folio_local_xaloztoc" not in st.session_state:
     st.session_state.folio_local_xaloztoc = 0
 
+if "msg_catalogo_xaloztoc" not in st.session_state:
+    st.session_state.msg_catalogo_xaloztoc = None
+
+if "msg_historial_xaloztoc" not in st.session_state:
+    st.session_state.msg_historial_xaloztoc = None
+
 
 def siguiente_folio_supabase():
     if supabase is not None:
@@ -147,19 +153,24 @@ def cargar_historial_supabase():
 
 
 def eliminar_carta_supabase(carta_id, folio):
+    eliminado = False
     if supabase is not None:
         try:
             if carta_id is not None:
                 supabase.table(TABLA_CARTAS).delete().eq("id", carta_id).execute()
+                eliminado = True
             elif folio:
                 supabase.table(TABLA_CARTAS).delete().eq("folio", folio).execute()
+                eliminado = True
         except Exception as e:
             st.error(f"Error al eliminar en Supabase: {e}")
+            return False
 
     st.session_state.historial_local_xaloztoc = [
         c for c in st.session_state.historial_local_xaloztoc
         if c.get("id") != carta_id and c.get("folio") != folio
     ]
+    return eliminado or supabase is None
 
 
 def cargar_catalogo_supabase():
@@ -735,9 +746,9 @@ if accion == "Nueva Carta Porte":
             guardada = guardar_carta_supabase(datos_carta)
             st.session_state.ultima_carta_xaloztoc = datos_carta
             if guardada:
-                st.success(f"Carta Porte Folio {folio_generado} guardada en Supabase.")
+                st.success(f"Carta Porte Folio {folio_generado} generada y guardada con éxito.")
             else:
-                st.info(f"Carta Porte Folio {folio_generado} guardada localmente.")
+                st.info(f"Carta Porte Folio {folio_generado} generada localmente.")
 
     if "ultima_carta_xaloztoc" in st.session_state:
         st.markdown("---")
@@ -757,6 +768,11 @@ if accion == "Nueva Carta Porte":
 # ================= HISTORIAL =================
 elif accion == "Historial de Documentos":
     st.title("Gas Xaloztoc - Historial de Cartas Generadas")
+
+    if st.session_state.msg_historial_xaloztoc:
+        st.success(st.session_state.msg_historial_xaloztoc)
+        st.session_state.msg_historial_xaloztoc = None
+
     historial = cargar_historial_supabase()
 
     if not historial:
@@ -784,14 +800,21 @@ elif accion == "Historial de Documentos":
                         pwd_del = st.text_input("Contraseña", type="password", key=f"pwd_del_xal_{idx}")
                         if st.button("Confirmar Eliminación", key=f"btn_del_xal_{idx}", type="primary"):
                             if pwd_del == CONTRASENA_XALOZTOC:
-                                eliminar_carta_supabase(carta.get("id"), carta.get("folio"))
-                                st.rerun()
+                                folio_borrado = carta.get("folio", "N/A")
+                                if eliminar_carta_supabase(carta.get("id"), folio_borrado):
+                                    st.session_state.msg_historial_xaloztoc = f"Carta Porte Folio {folio_borrado} eliminada con éxito."
+                                    st.rerun()
                             else:
                                 st.error("Contraseña incorrecta.")
 
 # ================= ADMINISTRAR CATÁLOGO =================
 elif accion == "Administrar Catálogo":
     st.title("Gas Xaloztoc - Administración de Choferes y Unidades")
+
+    if st.session_state.msg_catalogo_xaloztoc:
+        st.success(st.session_state.msg_catalogo_xaloztoc)
+        st.session_state.msg_catalogo_xaloztoc = None
+
     tab_nuevo, tab_editar = st.tabs(["Agregar Nuevo Operador", "Modificar / Eliminar Operador"])
 
     with tab_nuevo:
@@ -839,8 +862,9 @@ elif accion == "Administrar Catálogo":
             elif not n_nombre.strip():
                 st.warning("Ingresa el nombre del operador.")
             else:
+                nombre_limpio = n_nombre.strip().upper()
                 ok = guardar_chofer_supabase({
-                    "nombre": n_nombre.strip().upper(),
+                    "nombre": nombre_limpio,
                     "rfc": n_rfc.strip().upper(),
                     "tipo": n_tipo_lic,
                     "licencia": n_num_lic.strip().upper(),
@@ -857,7 +881,7 @@ elif accion == "Administrar Catálogo":
                     "ruta": n_ruta.strip(),
                 })
                 if ok:
-                    st.success("Operador guardado en Supabase.")
+                    st.session_state.msg_catalogo_xaloztoc = f'Chofer "{nombre_limpio}" agregado con éxito.'
                     st.rerun()
 
     with tab_editar:
@@ -869,12 +893,51 @@ elif accion == "Administrar Catálogo":
             datos_ed = next((c for c in catalogo_activo if c["nombre"] == sel_ed), None)
 
             if datos_ed:
-                e_nombre = st.text_input("Nombre Completo", value=datos_ed.get("nombre", ""), key="x_e_nom")
-                e_rfc = st.text_input("RFC", value=datos_ed.get("rfc", ""), key="x_e_rfc")
-                e_eco = st.text_input("Número Económico", value=datos_ed.get("eco", ""), key="x_e_eco")
-                e_placas = st.text_input("Placas", value=datos_ed.get("placas", ""), key="x_e_pla")
-                e_pol = st.text_input("Número de Póliza", value=datos_ed.get("poliza", ""), key="x_e_pol")
-                e_ruta = st.text_input("Zonas de Reparto / Ruta", value=datos_ed.get("ruta", ""), key="x_e_rut")
+                ec1, ec2 = st.columns(2)
+                with ec1:
+                    e_nombre = st.text_input("Nombre Completo", value=datos_ed.get("nombre", ""), key="x_e_nom")
+                    e_rfc = st.text_input("RFC", value=datos_ed.get("rfc", ""), key="x_e_rfc")
+                with ec2:
+                    opciones_lic = ["Estatal", "Federal", "Chofer / Vendedor"]
+                    lic_actual = datos_ed.get("tipo", "Estatal")
+                    idx_lic = opciones_lic.index(lic_actual) if lic_actual in opciones_lic else 0
+                    e_tipo_lic = st.selectbox("Tipo de Licencia", opciones_lic, index=idx_lic, key="x_e_tlic")
+                    e_num_lic = st.text_input("Número de Licencia", value=datos_ed.get("licencia", ""), key="x_e_nlic")
+
+                opciones_uni = ["Autotanque (Pipa)", "Vehículo Repartidor (Cilindrera)"]
+                uni_actual = datos_ed.get("tipo_unidad_sat", "Autotanque (Pipa)")
+                idx_uni = opciones_uni.index(uni_actual) if uni_actual in opciones_uni else 0
+                e_tipo_unidad = st.selectbox("Tipo de Unidad", opciones_uni, index=idx_uni, key="x_e_tuni")
+
+                ec3, ec4 = st.columns(2)
+                with ec3:
+                    e_marca = st.text_input("Marca / Modelo", value=datos_ed.get("marca", ""), key="x_e_mar")
+                    e_eco = st.text_input("Número Económico", value=datos_ed.get("eco", ""), key="x_e_eco")
+                with ec4:
+                    e_placas = st.text_input("Placas", value=datos_ed.get("placas", ""), key="x_e_pla")
+
+                if e_tipo_unidad == "Autotanque (Pipa)":
+                    val_lit = float(datos_ed.get("capacidad_num") or 4000.0)
+                    e_litros = st.number_input("Capacidad Total (Litros)", min_value=0.0, value=val_lit, step=100.0, key="x_e_lit")
+                    e_cap_txt = f"{e_litros:,.0f} Lts"
+                    e_cap_num = float(e_litros)
+                    e_cant_20, e_cant_30 = 0, 0
+                else:
+                    ecc1, ecc2 = st.columns(2)
+                    with ecc1:
+                        e_cant_20 = st.number_input("Cilindros de 20 KG", min_value=0, value=int(datos_ed.get("cant_20") or 0), step=1, key="x_e_c20")
+                    with ecc2:
+                        e_cant_30 = st.number_input("Cilindros de 30 KG", min_value=0, value=int(datos_ed.get("cant_30") or 0), step=1, key="x_e_c30")
+                    e_cap_txt = f"{e_cant_20} de 20 kg y {e_cant_30} de 30 kg"
+                    e_cap_num = 0.0
+
+                ec5, ec6 = st.columns(2)
+                with ec5:
+                    e_aseg = st.text_input("Aseguradora", value=datos_ed.get("aseguradora", ""), key="x_e_aseg")
+                    e_pol = st.text_input("Número de Póliza", value=datos_ed.get("poliza", ""), key="x_e_pol")
+                with ec6:
+                    e_ruta = st.text_input("Zonas de Reparto / Ruta", value=datos_ed.get("ruta", ""), key="x_e_rut")
+
                 pwd_ed = st.text_input("Contraseña de Autorización", type="password", key="x_pwd_ed")
 
                 col_u_btn1, col_u_btn2 = st.columns(2)
@@ -883,16 +946,26 @@ elif accion == "Administrar Catálogo":
                         if pwd_ed != CONTRASENA_XALOZTOC:
                             st.error("Contraseña incorrecta.")
                         else:
+                            nombre_editado = e_nombre.strip().upper()
                             ok = actualizar_chofer_supabase(datos_ed.get("id"), sel_ed, {
-                                "nombre": e_nombre.strip().upper(),
+                                "nombre": nombre_editado,
                                 "rfc": e_rfc.strip().upper(),
+                                "tipo": e_tipo_lic,
+                                "licencia": e_num_lic.strip().upper(),
+                                "tipo_unidad_sat": e_tipo_unidad,
+                                "marca": e_marca.strip().upper(),
                                 "eco": e_eco.strip().upper(),
                                 "placas": e_placas.strip().upper(),
+                                "capacidad_txt": e_cap_txt,
+                                "capacidad_num": float(e_cap_num),
+                                "cant_20": int(e_cant_20),
+                                "cant_30": int(e_cant_30),
+                                "aseguradora": e_aseg.strip().upper(),
                                 "poliza": e_pol.strip().upper(),
                                 "ruta": e_ruta.strip(),
                             })
                             if ok:
-                                st.success("Operador actualizado en Supabase.")
+                                st.session_state.msg_catalogo_xaloztoc = f'Chofer "{nombre_editado}" modificado con éxito.'
                                 st.rerun()
                 with col_u_btn2:
                     if st.button("Eliminar Operador", key="x_btn_del", type="secondary", use_container_width=True):
@@ -901,5 +974,5 @@ elif accion == "Administrar Catálogo":
                         else:
                             ok = eliminar_chofer_supabase(datos_ed.get("id"), sel_ed)
                             if ok:
-                                st.success("Operador eliminado de Supabase.")
+                                st.session_state.msg_catalogo_xaloztoc = f'Chofer "{sel_ed}" eliminado con éxito.'
                                 st.rerun()
