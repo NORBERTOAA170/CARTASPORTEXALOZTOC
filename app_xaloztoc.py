@@ -368,13 +368,17 @@ def generar_pdf(d):
             y = pdf.get_y()
             pdf.line(12, y, 198, y)
 
-        def titulo_seccion(texto):
-            pdf.ln(6.5)
+        def titulo_seccion(texto, margen_antes=9.5, margen_despues=5.5):
+            pdf.ln(margen_antes)
+            if pdf.get_y() + 26 > pdf.page_break_trigger:
+                pdf.add_page()
+                pdf.ln(2)
             pdf.set_font("helvetica", "B", 10.5)
             pdf.set_text_color(*texto_oscuro)
-            pdf.cell(0, 7, safe_str(texto), align="C", ln=True)
+            pdf.cell(0, 7.5, safe_str(texto), align="C", ln=True)
+            pdf.ln(1.5)
             linea_divisora(verde_teal, 0.45)
-            pdf.ln(3.5)
+            pdf.ln(margen_despues)
 
         # ===== ENCABEZADO CON FECHA DE EXPEDICIÓN =====
         if RUTA_LOGO and os.path.exists(RUTA_LOGO):
@@ -492,7 +496,7 @@ def generar_pdf(d):
 
         pdf.set_y(y_fila + 16.5)
         linea_divisora(gris_linea, 0.25)
-        pdf.ln(4.5)
+        pdf.ln(5)
 
         # ===== NOTA Y TOTALES =====
         y_tot = pdf.get_y()
@@ -501,7 +505,7 @@ def generar_pdf(d):
         pdf.set_text_color(*texto_oscuro)
         pdf.multi_cell(
             120,
-            4.5,
+            4.8,
             safe_str(
                 f"Nota:\n"
                 f"Importe calculado: ${total_num:,.2f} {moneda_val}\n"
@@ -512,6 +516,7 @@ def generar_pdf(d):
                 f"Transporte Internacional: No"
             ),
         )
+        y_fin_nota = pdf.get_y()
 
         pdf.set_xy(135, y_tot)
         pdf.set_font("helvetica", "", 8)
@@ -521,13 +526,16 @@ def generar_pdf(d):
             ("Total", f"${total_num:,.2f}"),
         ]:
             pdf.set_x(135)
-            pdf.cell(35, 6, safe_str(lbl_t), align="R", ln=0)
+            pdf.cell(35, 6.2, safe_str(lbl_t), align="R", ln=0)
             pdf.set_font("helvetica", "B" if lbl_t == "Total" else "", 9 if lbl_t == "Total" else 8)
-            pdf.cell(28, 6, safe_str(val_t), align="R", ln=1)
+            pdf.cell(28, 6.2, safe_str(val_t), align="R", ln=1)
             pdf.set_font("helvetica", "", 8)
+        y_fin_totales = pdf.get_y()
+
+        pdf.set_y(max(y_fin_nota, y_fin_totales) + 3)
 
         # ===== UBICACIONES =====
-        titulo_seccion("Ubicaciones")
+        titulo_seccion("Ubicaciones", margen_antes=7.0, margen_despues=6.0)
         pdf.set_font("helvetica", "B", 7.5)
         pdf.set_text_color(*texto_oscuro)
         pdf.cell(24, 5, safe_str("Tipo Ubicación"), ln=0)
