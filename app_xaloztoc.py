@@ -30,6 +30,8 @@ st.set_page_config(
 
 CONTRASENA_XALOZTOC = "XALOZTOC"
 RUTA_LOCAL_XALOZTOC = r"C:\Users\SISTEMA NAUPA\Desktop\Cartas porte Xaloztoc"
+# Cambia esta URL por la URL pública real de tu app en Streamlit Cloud cuando la tengas publicada
+URL_BASE_APP = "https://gas-xaloztoc-cartaporte.streamlit.app"
 
 SUPABASE_URL = "https://unjvdwolxsxsakvbroxt.supabase.co"
 SUPABASE_KEY = "sb_publishable_bzvU-oe_TEAhzb3ewbhkHA_xrtAyI5G"
@@ -150,6 +152,23 @@ def cargar_historial_supabase():
         if item.get("folio") not in folios_nube:
             combinado.insert(0, item)
     return combinado
+
+
+def buscar_carta_por_folio(folio_buscado):
+    folio_limpio = str(folio_buscado or "").strip()
+    if not folio_limpio:
+        return None
+    if supabase is not None:
+        try:
+            resp = supabase.table(TABLA_CARTAS).select("*").eq("folio", folio_limpio).limit(1).execute()
+            if resp.data and len(resp.data) > 0:
+                return resp.data[0]
+        except Exception:
+            pass
+    for item in st.session_state.historial_local_xaloztoc:
+        if str(item.get("folio", "")).strip() == folio_limpio:
+            return item
+    return None
 
 
 def eliminar_carta_supabase(carta_id, folio):
@@ -273,6 +292,11 @@ def safe_str(val):
         return ""
     texto = str(val).replace("–", "-").replace("—", "-")
     return texto.encode("latin-1", "replace").decode("latin-1")
+
+
+def construir_url_qr(folio_val):
+    base = URL_BASE_APP.rstrip("/")
+    return f"{base}/?folio={folio_val}"
 
 
 def generar_qr_tempfile(contenido):
@@ -711,7 +735,7 @@ def generar_pdf(d):
         pdf.ln(5)
 
         # ===== PIE CON QR EN EL HUECO IZQUIERDO =====
-        enlace_qr = f"FOLIO:{folio_val}|EMPRESA:{razon_social}|TOTAL:{total_num:.2f}"
+        enlace_qr = construir_url_qr(folio_val)
         qr_path = generar_qr_tempfile(enlace_qr)
         y_pie = pdf.get_y()
         if y_pie + 46 > pdf.page_break_trigger:
@@ -757,6 +781,200 @@ def generar_pdf(d):
                 os.remove(qr_path)
             except Exception:
                 pass
+
+
+def renderizar_factura_qr(carta):
+    st.markdown(
+        """
+        <style>
+            [data-testid="stSidebar"] {display: none;}
+            [data-testid="collapsedControl"] {display: none;}
+            .doc-card {
+                border: 1px solid #d5dfe3;
+                border-top: 4px solid #00808a;
+                border-radius: 6px;
+                padding: 20px;
+                background-color: #ffffff;
+                color: #1e2328;
+            }
+            .doc-title {
+                color: #00808a;
+                font-size: 26px;
+                font-weight: 700;
+                margin-bottom: 2px;
+            }
+            .doc-sub {
+                color: #5a646e;
+                font-size: 13px;
+                margin-bottom: 12px;
+            }
+            .doc-sec {
+                text-align: center;
+                font-weight: 700;
+                font-size: 16px;
+                color: #1e2328;
+                border-bottom: 1.5px solid #00808a;
+                padding: 14px 0 6px 0;
+                margin: 18px 0 12px 0;
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    folio_v = carta.get("folio", "0000001")
+    emisor_v = (carta.get("nombre_emisor") or "GAS XALOZTOC").upper()
+    rfc_emisor_v = carta.get("rfc_emisor") or ""
+    reg_emisor_v = carta.get("regimen_emisor") or "601 - Rég. General de Ley Personas Morales"
+    permiso_v = carta.get("num_permiso_sct") or ""
+    cp_exp_v = (carta.get("cp_origen") or "").strip() or "Por definir"
+
+    receptor_v = (carta.get("nombre_destino") or "").upper()
+    rfc_rec_v = carta.get("rfc_destino") or ""
+    dir_rec_v = carta.get("dir_destino") or ""
+    reg_rec_v = carta.get("regimen_receptor") or "601 - General de Ley Personas Morales"
+    uso_cfdi_v = carta.get("uso_cfdi") or "S01 - Sin efectos fiscales"
+
+    dir_orig_v = carta.get("dir_origen") or ""
+    rfc_orig_v = carta.get("rfc_origen") or ""
+    nom_orig_v = carta.get("nombre_origen") or ""
+    f_sal_v = carta.get("fecha_salida") or ""
+    f_lleg_v = carta.get("fecha_llegada") or ""
+    dist_orig_v = carta.get("dist_origen") or "0.0 km"
+    dist_dest_v = carta.get("dist_destino") or "0.0 km"
+
+    cant_v = carta.get("cantidad_mercancia") or ""
+    desc_v = carta.get("desc_mercancia") or ""
+    prod_sat_v = (carta.get("clave_prod_sat") or "15111510").split(" ")[0]
+    unid_sat_v = (carta.get("clave_unidad_sat") or "LTR").split(" ")[0]
+    peso_v = carta.get("peso_mercancia") or "-"
+
+    precio_u_v = float(carta.get("precio_unitario") or 0.0)
+    sub_v = float(carta.get("subtotal_num") or 0.0)
+    iva_v = float(carta.get("iva_num") or 0.0)
+    tot_v = float(carta.get("total_num") or 0.0)
+    moneda_v = carta.get("moneda") or "MXN"
+    met_pago_v = carta.get("metodo_pago") or "PUE - Pago en una sola exhibición"
+    for_pago_v = carta.get("forma_pago") or "03 - Transferencia electrónica de fondos"
+
+    tipo_u_v = carta.get("tipo_unidad") or ""
+    eco_u_v = carta.get("eco_unidad") or ""
+    pla_u_v = carta.get("placas") or ""
+    mar_u_v = carta.get("marca_modelo") or ""
+    cap_u_v = carta.get("capacidad") or ""
+    aseg_u_v = carta.get("aseguradora") or ""
+    pol_u_v = carta.get("num_poliza") or ""
+
+    chofer_v = carta.get("nombre_chofer") or ""
+    rfc_chofer_v = carta.get("rfc_chofer") or ""
+    t_lic_v = carta.get("tipo_licencia") or ""
+    n_lic_v = carta.get("num_licencia") or ""
+    obs_v = (carta.get("observaciones") or "").strip()
+
+    with st.container(border=True):
+        c_top1, c_top2 = st.columns([2, 3])
+        with c_top1:
+            if RUTA_LOGO and os.path.exists(RUTA_LOGO):
+                st.image(RUTA_LOGO, width=140)
+            st.markdown(f"<div class='doc-title'>Carta Porte</div><div class='doc-sub'>{emisor_v}</div>", unsafe_allow_html=True)
+        with c_top2:
+            st.write(f"**Folio:** {folio_v}  |  **Serie:** -  |  **Tipo:** Traslado")
+            st.write(f"**Lugar de Expedición:** {cp_exp_v}")
+            st.write(f"**Estatus:** Documento Registrado")
+
+        st.markdown("---")
+        c_er1, c_er2 = st.columns(2)
+        with c_er1:
+            st.markdown("#### Datos Emisor")
+            st.write(f"**{emisor_v}**")
+            st.write(f"RFC: {rfc_emisor_v}")
+            st.write(f"Domicilio origen: {dir_orig_v}")
+            st.write(f"Régimen Fiscal: {reg_emisor_v}")
+            st.write(f"Permiso / CSD: {permiso_v}")
+        with c_er2:
+            st.markdown("#### Datos Receptor")
+            st.write(f"**{receptor_v}**")
+            st.write(f"RFC: {rfc_rec_v}")
+            st.write(f"Domicilio destino: {dir_rec_v}")
+            st.write(f"Régimen Fiscal: {reg_rec_v}")
+            st.write(f"Uso CFDI: {uso_cfdi_v}")
+
+        st.markdown("<div class='doc-sec'>Concepto y Totales</div>", unsafe_allow_html=True)
+        st.table([{
+            "Cant.": "1",
+            "Artículo": "GAS LP",
+            "Descripción": f"{desc_v} ({cant_v})",
+            "Clave SAT": prod_sat_v,
+            "Ud. SAT": unid_sat_v,
+            "Precio Unitario": f"${precio_u_v:,.2f}",
+            "Impuestos": f"${iva_v:,.2f}",
+            "Importe": f"${sub_v:,.2f}",
+        }])
+
+        c_nt1, c_nt2 = st.columns([3, 2])
+        with c_nt1:
+            st.write(f"**Método de pago:** {met_pago_v}")
+            st.write(f"**Forma de pago:** {for_pago_v}")
+            st.write(f"**Moneda:** {moneda_v}  |  **Tipo Cambio:** $1.00  |  **Complemento:** Carta Porte 2.0")
+        with c_nt2:
+            st.write(f"**Subtotal:** ${sub_v:,.2f}")
+            st.write(f"**IVA Trasladado (16%):** ${iva_v:,.2f}")
+            st.write(f"**Total:** ${tot_v:,.2f} {moneda_v}")
+
+        st.markdown("<div class='doc-sec'>Ubicaciones</div>", unsafe_allow_html=True)
+        c_ub1, c_ub2 = st.columns(2)
+        with c_ub1:
+            st.write("**Origen**")
+            st.write(f"Remitente: {nom_orig_v} ({rfc_orig_v})")
+            st.write(f"Salida: {f_sal_v}  |  Distancia: {dist_orig_v}")
+            st.write(f"Domicilio: {dir_orig_v}")
+        with c_ub2:
+            st.write("**Destino**")
+            st.write(f"Destinatario: {receptor_v} ({rfc_rec_v})")
+            st.write(f"Llegada estimada: {f_lleg_v}  |  Distancia: {dist_dest_v}")
+            st.write(f"Domicilio: {dir_rec_v}")
+
+        st.markdown("<div class='doc-sec'>Mercancías y Autotransporte</div>", unsafe_allow_html=True)
+        c_ma1, c_ma2 = st.columns(2)
+        with c_ma1:
+            st.write(f"**Descripción:** {desc_v}")
+            st.write(f"**Cantidad:** {cant_v}")
+            st.write(f"**Peso KG:** {peso_v}  |  **Material Peligroso:** Sí (Clave 1075)")
+            st.write(f"**Valor Mercancía:** ${sub_v:,.2f}")
+        with c_ma2:
+            st.write(f"**Unidad:** {tipo_u_v} — Eco {eco_u_v} — Placas {pla_u_v}")
+            st.write(f"**Marca / Modelo / Cap.:** {mar_u_v} | {cap_u_v}")
+            st.write(f"**Permiso SCT:** {permiso_v}")
+            st.write(f"**Seguro:** {aseg_u_v} — Póliza {pol_u_v}")
+
+        st.markdown("<div class='doc-sec'>Figura Transporte y Observaciones</div>", unsafe_allow_html=True)
+        st.write(f"**Operador:** {chofer_v}  |  **RFC:** {rfc_chofer_v}  |  **Licencia:** {t_lic_v} ({n_lic_v})")
+        st.write(f"**Carga:** {cant_v}  |  **Total:** ${tot_v:,.2f} {moneda_v}")
+        if obs_v:
+            st.write(f"**Observaciones:** {obs_v}")
+
+        st.markdown("---")
+        st.download_button(
+            label=f"Descargar PDF Folio #{folio_v}",
+            data=generar_pdf(carta),
+            file_name=f"Gas_Xaloztoc_Folio_{folio_v}.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )
+
+
+# ================= CONSULTA PÚBLICA DESDE QR (?folio=...) =================
+folio_query = st.query_params.get("folio")
+if folio_query:
+    carta_qr = buscar_carta_por_folio(folio_query)
+    if carta_qr:
+        renderizar_factura_qr(carta_qr)
+    else:
+        st.warning(f"No se encontró ninguna Carta Porte con el folio {folio_query}.")
+        if st.button("Ir al inicio de sesión"):
+            st.query_params.clear()
+            st.rerun()
+    st.stop()
 
 
 # ================= SOLO INICIO DE SESIÓN AL ARRANCAR =================
