@@ -728,25 +728,13 @@ def generar_pdf(d):
         pdf.set_font("helvetica", "", 7.5)
         pdf.set_text_color(*texto_oscuro)
         pdf.multi_cell(
-            92,
+            144,
             4.5,
             safe_str(
                 "Este documento es una representación impresa de Carta Porte.\n"
                 f"Folio: {folio_val}\n"
                 f"Empresa: {razon_social}\n"
                 "Estatus de Verificación: DOCUMENTO REGISTRADO"
-            ),
-        )
-
-        pdf.set_xy(146, y_pie + 1.5)
-        pdf.set_font("helvetica", "B", 7.5)
-        pdf.multi_cell(
-            52,
-            4.5,
-            safe_str(
-                f"Folio: {folio_val}\n"
-                f"Unidad: {eco_uni}\n"
-                "Versión: 2.0"
             ),
         )
 
