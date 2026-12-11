@@ -314,11 +314,15 @@ def generar_pdf(d):
         folio_val = d.get("folio", "0000001")
         razon_social = d.get("nombre_emisor") or "GAS XALOZTOC"
         rfc_emisor = d.get("rfc_emisor") or ""
+        regimen_emisor = d.get("regimen_emisor") or "601 - Rég. General de Ley Personas Morales"
         permiso_sct = d.get("num_permiso_sct") or ""
+        cp_expedicion = (d.get("cp_origen") or "").strip() or "Por definir"
+
         chofer_nom = d.get("nombre_chofer") or ""
         chofer_rfc = d.get("rfc_chofer") or ""
         tipo_lic = d.get("tipo_licencia") or ""
         num_lic = d.get("num_licencia") or ""
+
         tipo_uni = d.get("tipo_unidad") or ""
         eco_uni = d.get("eco_unidad") or ""
         placas_uni = d.get("placas") or ""
@@ -326,19 +330,37 @@ def generar_pdf(d):
         cap_uni = d.get("capacidad") or ""
         aseg_uni = d.get("aseguradora") or ""
         poliza_uni = d.get("num_poliza") or ""
+
         origen_nom = d.get("nombre_origen") or ""
         origen_rfc = d.get("rfc_origen") or ""
         origen_dir = d.get("dir_origen") or ""
         fecha_sal = d.get("fecha_salida") or ""
+        dist_origen = d.get("dist_origen") or "0.0 km"
+
         destino_nom = d.get("nombre_destino") or ""
-        destino_rfc = d.get("rfc_destino") or ""
+        destino_rfc = (d.get("rfc_destino") or "").strip()
         destino_dir = d.get("dir_destino") or ""
         fecha_lleg = d.get("fecha_llegada") or ""
+        dist_destino = d.get("dist_destino") or "0.0 km"
+        regimen_receptor = d.get("regimen_receptor") or "601 - General de Ley Personas Morales"
+        uso_cfdi = d.get("uso_cfdi") or "S01 - Sin efectos fiscales"
+
         cant_merc = d.get("cantidad_mercancia") or ""
         unid_sat = d.get("clave_unidad_sat") or ""
         desc_merc = d.get("desc_mercancia") or ""
         prod_sat = d.get("clave_prod_sat") or ""
         peso_merc = d.get("peso_mercancia") or ""
+
+        precio_unit = float(d.get("precio_unitario") or 0.0)
+        subtotal_num = float(d.get("subtotal_num") or 0.0)
+        iva_num = float(d.get("iva_num") or 0.0)
+        total_num = float(d.get("total_num") or 0.0)
+        valor_merc_txt = d.get("valor_mercancia") or f"${subtotal_num:,.2f}"
+
+        metodo_pago = d.get("metodo_pago") or "PUE - Pago en una sola exhibición"
+        forma_pago = d.get("forma_pago") or "03 - Transferencia electrónica de fondos"
+        moneda_val = d.get("moneda") or "MXN"
+        obs_extra = (d.get("observaciones") or "").strip()
 
         def linea_divisora(color=gris_linea, grosor=0.35):
             pdf.set_draw_color(*color)
@@ -364,22 +386,21 @@ def generar_pdf(d):
         pdf.set_xy(52, 11)
         pdf.set_font("helvetica", "B", 16)
         pdf.set_text_color(*verde_teal)
-        pdf.cell(60, 8, safe_str("Carta Porte"), ln=1)
+        pdf.cell(54, 8, safe_str("Carta Porte"), ln=1)
 
         pdf.set_x(52)
         pdf.set_font("helvetica", "B", 8)
         pdf.set_text_color(*texto_oscuro)
-        pdf.cell(60, 5, safe_str(razon_social.upper()), ln=1)
+        pdf.cell(54, 5, safe_str(razon_social.upper()), ln=1)
 
-        # Bloque superior derecho: Folio, Serie, Fecha de Expedición, Lugar de Expedición, Tipo
         x_enc = 104
         y_enc = 12
         cols_enc = [
-            ("Folio:", folio_val, 18),
-            ("Serie:", "-", 11),
+            ("Folio:", folio_val, 17),
+            ("Serie:", "-", 10),
             ("Fecha de Expedición:", ahora_pdf, 34),
-            ("Lugar de Expedición:", "91400", 19),
-            ("Tipo:", "Traslado", 14),
+            ("Lugar de Expedición:", cp_expedicion, 20),
+            ("Tipo:", "Traslado", 13),
         ]
         x_cur = x_enc
         for lbl, val, w_c in cols_enc:
@@ -412,7 +433,7 @@ def generar_pdf(d):
         pdf.ln(1)
         pdf.set_x(12)
         pdf.set_font("helvetica", "", 7.5)
-        pdf.multi_cell(92, 4.6, safe_str(f"Régimen Fiscal: 601 - Rég. General de Ley Personas Morales\nPermiso / CSD: {permiso_sct}"))
+        pdf.multi_cell(92, 4.6, safe_str(f"Régimen Fiscal: {regimen_emisor}\nPermiso / CSD: {permiso_sct}"))
         y_fin_izq = pdf.get_y()
 
         pdf.set_xy(108, y_er)
@@ -423,12 +444,11 @@ def generar_pdf(d):
         pdf.set_x(108)
         pdf.set_font("helvetica", "B", 7.5)
         pdf.set_text_color(*texto_oscuro)
-        dest_rfc_txt = destino_rfc if str(destino_rfc).strip() else "XAXX010101000"
-        pdf.multi_cell(90, 4.6, safe_str(f"{destino_nom.upper()}\n{dest_rfc_txt}\n{destino_dir}"))
+        pdf.multi_cell(90, 4.6, safe_str(f"{destino_nom.upper()}\n{destino_rfc}\n{destino_dir}"))
         pdf.ln(1)
         pdf.set_x(108)
         pdf.set_font("helvetica", "", 7.5)
-        pdf.multi_cell(90, 4.6, safe_str("Régimen Fiscal: 601 - General de Ley Personas Morales\nUso CFDI: S01 - Sin efectos fiscales"))
+        pdf.multi_cell(90, 4.6, safe_str(f"Régimen Fiscal: {regimen_receptor}\nUso CFDI: {uso_cfdi}"))
         y_fin_der = pdf.get_y()
 
         pdf.set_y(max(y_fin_izq, y_fin_der) + 4.5)
@@ -452,7 +472,7 @@ def generar_pdf(d):
         pdf.set_font("helvetica", "", 7.5)
         pdf.set_text_color(*texto_oscuro)
         y_fila = pdf.get_y() + 2
-        pdf.rect(12, y_fila, 186, 13, style="F")
+        pdf.rect(12, y_fila, 186, 14, style="F")
 
         valores_c = [
             "1",
@@ -460,17 +480,17 @@ def generar_pdf(d):
             f"{desc_merc} ({cant_merc})",
             prod_sat.split(" ")[0] if prod_sat else "15111510",
             unid_sat.split(" ")[0] if unid_sat else "LTR",
-            "$0.00",
-            "$0.00",
-            "$0.00",
+            f"${precio_unit:,.2f}",
+            f"${iva_num:,.2f}",
+            f"${subtotal_num:,.2f}",
         ]
         x_c = 12
         for val_txt, w_col in zip(valores_c, anchos_c):
             pdf.set_xy(x_c + 0.5, y_fila + 2.5)
-            pdf.multi_cell(w_col - 1, 4.2, safe_str(val_txt), align="C")
+            pdf.multi_cell(w_col - 1, 4.0, safe_str(val_txt), align="C")
             x_c += w_col
 
-        pdf.set_y(y_fila + 15.5)
+        pdf.set_y(y_fila + 16.5)
         linea_divisora(gris_linea, 0.25)
         pdf.ln(4.5)
 
@@ -483,19 +503,23 @@ def generar_pdf(d):
             120,
             4.5,
             safe_str(
-                "Nota:\n"
-                "Cantidad en letra: Cero pesos 00/100 MXN\n"
-                "Método de pago: PUE - Pago en una sola exhibición\n"
-                "Forma de pago: 03 - Transferencia electrónica de fondos   Exportación: No aplica\n"
-                "Moneda: MXN   Tipo Cambio: $1.00   Cond. Pago: -\n"
-                "Complemento Carta Porte 2.0\n"
-                "Transporte Internacional: No"
+                f"Nota:\n"
+                f"Importe calculado: ${total_num:,.2f} {moneda_val}\n"
+                f"Método de pago: {metodo_pago}\n"
+                f"Forma de pago: {forma_pago}   Exportación: No aplica\n"
+                f"Moneda: {moneda_val}   Tipo Cambio: $1.00   Cond. Pago: -\n"
+                f"Complemento Carta Porte 2.0\n"
+                f"Transporte Internacional: No"
             ),
         )
 
         pdf.set_xy(135, y_tot)
         pdf.set_font("helvetica", "", 8)
-        for lbl_t, val_t in [("Subtotal", "$0.00"), ("IVA Trasladado (16%)", "$0.00"), ("Total", "$0.00")]:
+        for lbl_t, val_t in [
+            ("Subtotal", f"${subtotal_num:,.2f}"),
+            ("IVA Trasladado (16%)", f"${iva_num:,.2f}"),
+            ("Total", f"${total_num:,.2f}"),
+        ]:
             pdf.set_x(135)
             pdf.cell(35, 6, safe_str(lbl_t), align="R", ln=0)
             pdf.set_font("helvetica", "B" if lbl_t == "Total" else "", 9 if lbl_t == "Total" else 8)
@@ -525,7 +549,7 @@ def generar_pdf(d):
 
         pdf.set_font("helvetica", "", 7.5)
         pdf.cell(38, 5.5, safe_str(fecha_sal), ln=0)
-        pdf.cell(42, 5.5, safe_str("SIN DEFINIR"), ln=0)
+        pdf.cell(42, 5.5, safe_str(dist_origen), ln=0)
         pdf.cell(106, 5.5, safe_str(origen_dir), ln=1)
 
         pdf.ln(5)
@@ -538,7 +562,7 @@ def generar_pdf(d):
         pdf.set_font("helvetica", "", 7.5)
         pdf.cell(24, 5.5, safe_str("Destino"), ln=0)
         pdf.cell(56, 5.5, safe_str(destino_dir[:40]), ln=0)
-        pdf.cell(42, 5.5, safe_str(dest_rfc_txt), ln=0)
+        pdf.cell(42, 5.5, safe_str(destino_rfc), ln=0)
         pdf.cell(64, 5.5, safe_str(destino_nom), ln=1)
         pdf.ln(1.5)
 
@@ -549,15 +573,14 @@ def generar_pdf(d):
 
         pdf.set_font("helvetica", "", 7.5)
         pdf.cell(38, 5.5, safe_str(fecha_lleg), ln=0)
-        pdf.cell(42, 5.5, safe_str("SIN DEFINIR"), ln=0)
+        pdf.cell(42, 5.5, safe_str(dist_destino), ln=0)
         pdf.cell(106, 5.5, safe_str(destino_dir), ln=1)
 
-        # ===== MERCANCÍAS (BIEN SEPARADO Y SIN ENCIMARSE) =====
+        # ===== MERCANCÍAS =====
         titulo_seccion("Mercancías")
         peso_bruto_txt = peso_merc if peso_merc and peso_merc != "N/A" else cant_merc
         clave_unid_limpia = unid_sat.split(" ")[0] if unid_sat else ("LTR" if "Autotanque" in tipo_uni else "H87")
 
-        # Fila 1 Mercancías: Peso Bruto Total | Unidad Peso | Núm. Mercancias
         y_m1 = pdf.get_y()
         pdf.set_font("helvetica", "B", 7.5)
         pdf.set_xy(12, y_m1)
@@ -577,7 +600,6 @@ def generar_pdf(d):
 
         pdf.set_y(max(y_m1_end, y_m1_val + 5) + 4)
 
-        # Fila 2 Mercancías: Descripcion | Cantidad | Clave Unidad | Material Peligroso | Clave Material
         y_m2 = pdf.get_y()
         pdf.set_font("helvetica", "B", 7.5)
         pdf.set_xy(12, y_m2)
@@ -604,14 +626,13 @@ def generar_pdf(d):
 
         pdf.set_y(max(y_end_d, y_end_c, y_m2_val + 5) + 4)
 
-        # Fila 3 Mercancías: Peso en KG | Valor Mercancia
         pdf.set_font("helvetica", "B", 7.5)
         pdf.cell(55, 5, safe_str("Peso en KG"), ln=0)
         pdf.cell(131, 5, safe_str("Valor Mercancia"), ln=1)
 
         pdf.set_font("helvetica", "", 7.5)
         pdf.cell(55, 5.5, safe_str(peso_merc if peso_merc and peso_merc != "N/A" else "-"), ln=0)
-        pdf.cell(131, 5.5, safe_str("$ 0"), ln=1)
+        pdf.cell(131, 5.5, safe_str(valor_merc_txt), ln=1)
 
         # ===== AUTOTRANSPORTE FEDERAL =====
         titulo_seccion("Autotransporte Federal")
@@ -667,22 +688,22 @@ def generar_pdf(d):
 
         # ===== OBSERVACIONES =====
         titulo_seccion("OBSERVACIONES")
-        pdf.set_font("helvetica", "", 8)
-        pdf.multi_cell(
-            186,
-            5.2,
-            safe_str(
-                f"FOLIO: {folio_val} | UNIDAD: {tipo_uni} ({eco_uni}) | PLACAS: {placas_uni}\n"
-                f"OPERADOR: {chofer_nom} | LICENCIA: {num_lic}\n"
-                f"CARGA: {cant_merc}"
-            ),
+        texto_obs = (
+            f"FOLIO: {folio_val} | UNIDAD: {tipo_uni} ({eco_uni}) | PLACAS: {placas_uni}\n"
+            f"OPERADOR: {chofer_nom} | LICENCIA: {num_lic}\n"
+            f"CARGA: {cant_merc} | TOTAL: ${total_num:,.2f} {moneda_val}"
         )
+        if obs_extra:
+            texto_obs += f"\nNOTAS: {obs_extra}"
+
+        pdf.set_font("helvetica", "", 8)
+        pdf.multi_cell(186, 5.2, safe_str(texto_obs))
         pdf.ln(6)
         linea_divisora(verde_teal, 0.45)
         pdf.ln(5)
 
         # ===== PIE CON QR EN EL HUECO IZQUIERDO =====
-        enlace_qr = f"FOLIO:{folio_val}|EMPRESA:{razon_social}"
+        enlace_qr = f"FOLIO:{folio_val}|EMPRESA:{razon_social}|TOTAL:{total_num:.2f}"
         qr_path = generar_qr_tempfile(enlace_qr)
         y_pie = pdf.get_y()
         if y_pie + 46 > pdf.page_break_trigger:
@@ -803,9 +824,10 @@ if accion == "Nueva Carta Porte":
         col_e1, col_e2 = st.columns(2)
         with col_e1:
             nombre_emisor = st.text_input("Razón Social / Empresa Emisora", value="GAS XALOZTOC")
-        with col_e2:
             rfc_emisor = st.text_input("RFC del Emisor", placeholder="RFC de Gas Xaloztoc")
-        num_permiso_sct = st.text_input("Permiso de Distribución de Gas LP", placeholder="Número de permiso")
+        with col_e2:
+            num_permiso_sct = st.text_input("Permiso de Distribución de Gas LP", placeholder="Número de permiso")
+            regimen_emisor = st.text_input("Régimen Fiscal Emisor", value="601 - Rég. General de Ley Personas Morales")
 
     def_tipo_unidad_sat = "Autotanque (Pipa)"
     def_eco = ""
@@ -859,7 +881,7 @@ if accion == "Nueva Carta Porte":
             col_c1, col_c2 = st.columns(2)
             with col_c1:
                 nombre_chofer = st.text_input("Nombre Completo del Chofer", placeholder="Nombre completo del chofer")
-                rfc_chofer = st.text_input("RFC del Chofer", placeholder="XAXX010101000")
+                rfc_chofer = st.text_input("RFC del Chofer", placeholder="RFC del operador")
             with col_c2:
                 tipo_licencia = st.selectbox("Tipo de Licencia", ["Federal", "Estatal", "Chofer / Vendedor"])
                 num_licencia = st.text_input("Número de Licencia", placeholder="Número oficial de licencia")
@@ -898,9 +920,14 @@ if accion == "Nueva Carta Porte":
             with col_f2:
                 hora_salida_str = st.text_input("Hora de Salida (HH:MM)", value="07:00")
 
-            rfc_origen = st.text_input("RFC Salida / Planta", value=rfc_emisor, placeholder="RFC de origen")
+            col_o_top1, col_o_top2 = st.columns(2)
+            with col_o_top1:
+                rfc_origen = st.text_input("RFC Salida / Planta", value=rfc_emisor, placeholder="RFC de origen")
+            with col_o_top2:
+                dist_origen_num = st.number_input("Distancia Recorrida Origen (km)", min_value=0.0, value=0.0, step=1.0)
+
             nombre_origen = st.text_input("Nombre / Empresa de Salida", value=nombre_emisor, placeholder="Planta o punto de salida")
-            cp_origen = st.text_input("CP Origen", max_chars=5, placeholder="Ej. 91400")
+            cp_origen = st.text_input("CP Origen", max_chars=5, placeholder="C.P. de planta o salida")
             info_o = consultar_cp_mexico(cp_origen)
 
             col_o1, col_o2 = st.columns(2)
@@ -928,10 +955,12 @@ if accion == "Nueva Carta Porte":
             with col_f4:
                 hora_llegada_str = st.text_input("Hora Estimada Llegada (HH:MM)", value="18:00")
 
+            dist_destino_num = st.number_input("Distancia Recorrida Destino (km)", min_value=0.0, value=0.0, step=1.0)
+
             if tipo_modo_destino == "Cliente Específico (C.P. / Domicilio)":
-                rfc_destino = st.text_input("RFC Llegada / Cliente (Opcional)", placeholder="RFC de destino")
+                rfc_destino = st.text_input("RFC Llegada / Cliente", placeholder="RFC del receptor o destino")
                 nombre_destino = st.text_input("Nombre / Empresa de Llegada", placeholder="Cliente o destino")
-                cp_destino = st.text_input("CP Destino", max_chars=5, placeholder="Ej. 90400")
+                cp_destino = st.text_input("CP Destino", max_chars=5, placeholder="C.P. destino")
                 info_d = consultar_cp_mexico(cp_destino)
 
                 col_d1, col_d2 = st.columns(2)
@@ -945,27 +974,42 @@ if accion == "Nueva Carta Porte":
                 calle_destino = st.text_input("Calle y Número de Llegada", placeholder="Calle y número")
                 dir_destino_final = f"{calle_destino}, Col. {colonia_destino}, C.P. {cp_destino}, {municipio_destino}, {estado_destino}"
             else:
-                rfc_destino = ""
-                nombre_destino = "Varios clientes"
+                rfc_destino = st.text_input("RFC Receptor / Destino (Opcional)", placeholder="RFC si aplica")
+                nombre_destino = st.text_input("Nombre / Destino", value="Varios clientes", placeholder="Destino o ruta")
                 col_m_lib1, col_m_lib2 = st.columns(2)
                 with col_m_lib1:
                     zona_libre_destino = st.text_input("Destinos / Zona de Reparto", value=def_ruta, placeholder="Zona o rutas de reparto")
                 with col_m_lib2:
-                    estado_libre_destino = st.text_input("Estado / Región", value="Tlaxcala", placeholder="Estado o región")
-                dir_destino_final = f"{zona_libre_destino}, {estado_libre_destino}"
+                    estado_libre_destino = st.text_input("Estado / Región", placeholder="Estado o región de reparto")
+                dir_destino_final = f"{zona_libre_destino}, {estado_libre_destino}".strip(", ")
+
+            col_r1, col_r2 = st.columns(2)
+            with col_r1:
+                regimen_receptor = st.text_input("Régimen Fiscal Receptor", value="601 - General de Ley Personas Morales")
+            with col_r2:
+                uso_cfdi = st.text_input("Uso CFDI", value="S01 - Sin efectos fiscales")
 
     with st.container(border=True):
-        st.subheader("6. Descripción y Claves de la Mercancía")
+        st.subheader("6. Descripción, Precio y Claves de la Mercancía")
         if tipo_unidad == "Autotanque (Pipa)":
-            col_calc1, col_calc2 = st.columns(2)
+            col_calc1, col_calc2, col_calc3 = st.columns(3)
             with col_calc1:
                 capacidad_total_num = st.number_input("Capacidad Total de la Pipa (Litros)", min_value=0.0, value=def_capacidad_num, step=100.0)
             with col_calc2:
                 porcentaje_llenado = st.number_input("Porcentaje de Llenado (%)", min_value=0.0, max_value=100.0, value=70.0, step=0.5)
+            with col_calc3:
+                precio_unitario_gas = st.number_input("Precio del Gas por Litro ($ MXN)", min_value=0.0, value=0.0, step=0.10, format="%.2f")
 
             volumen_calculado_lts = capacidad_total_num * (porcentaje_llenado / 100.0)
             cantidad_texto = f"{volumen_calculado_lts:,.2f} Litros (Porcentaje: {porcentaje_llenado:.1f}%)"
-            st.info(f"Resultado Automático Pipa: {cantidad_texto}")
+            subtotal_calculado = volumen_calculado_lts * precio_unitario_gas
+            iva_calculado = subtotal_calculado * 0.16
+            total_calculado = subtotal_calculado + iva_calculado
+
+            st.info(
+                f"Volumen: {cantidad_texto} | Subtotal: ${subtotal_calculado:,.2f} | "
+                f"IVA (16%): ${iva_calculado:,.2f} | Total: ${total_calculado:,.2f}"
+            )
 
             col_m1, col_m2 = st.columns(2)
             with col_m1:
@@ -976,16 +1020,25 @@ if accion == "Nueva Carta Porte":
                 desc_mercancia = st.text_input("Descripción / Producto", value="Gas Licuado de Petróleo (Gas LP)")
                 clave_prod_sat = st.text_input("Clave Producto", value="15111510 (Gas LP)")
         else:
-            col_cil1, col_cil2 = st.columns(2)
+            col_cil1, col_cil2, col_cil3 = st.columns(3)
             with col_cil1:
                 cant_cil_20 = st.number_input("Cantidad de Cilindros de 20 KG", min_value=0, value=def_cant_20, step=1)
             with col_cil2:
                 cant_cil_30 = st.number_input("Cantidad de Cilindros de 30 KG", min_value=0, value=def_cant_30, step=1)
+            with col_cil3:
+                precio_unitario_gas = st.number_input("Precio del Gas por KG ($ MXN)", min_value=0.0, value=0.0, step=0.10, format="%.2f")
 
             total_piezas = cant_cil_20 + cant_cil_30
             peso_neto_gas = (cant_cil_20 * 20.0) + (cant_cil_30 * 30.0)
             cantidad_texto = f"{total_piezas} Piezas ({cant_cil_20} de 20kg, {cant_cil_30} de 30kg)"
-            st.info(f"Total Envases: {cantidad_texto} | Peso Neto de Gas: {peso_neto_gas:,.2f} KG")
+            subtotal_calculado = peso_neto_gas * precio_unitario_gas
+            iva_calculado = subtotal_calculado * 0.16
+            total_calculado = subtotal_calculado + iva_calculado
+
+            st.info(
+                f"Envases: {cantidad_texto} | Peso Neto: {peso_neto_gas:,.2f} KG | "
+                f"Subtotal: ${subtotal_calculado:,.2f} | IVA (16%): ${iva_calculado:,.2f} | Total: ${total_calculado:,.2f}"
+            )
 
             col_m1, col_m2, col_m3 = st.columns(3)
             with col_m1:
@@ -998,6 +1051,16 @@ if accion == "Nueva Carta Porte":
                 peso_texto = f"{peso_neto_gas:,.2f} KG"
                 st.text_input("Peso Total Neto Gas", value=peso_texto, disabled=True)
 
+        col_p1, col_p2, col_p3 = st.columns(3)
+        with col_p1:
+            metodo_pago = st.text_input("Método de Pago", value="PUE - Pago en una sola exhibición")
+        with col_p2:
+            forma_pago = st.text_input("Forma de Pago", value="03 - Transferencia electrónica de fondos")
+        with col_p3:
+            moneda_input = st.text_input("Moneda", value="MXN")
+
+        observaciones_extra = st.text_input("Observaciones Adicionales (Opcional)", placeholder="Ej. Sellos, ayudante o indicaciones de entrega")
+
     st.markdown("---")
     if st.button("Generar y Guardar Carta Porte", key="btn_generar_xaloztoc", type="primary", use_container_width=True):
         if not nombre_chofer or not num_poliza or not desc_mercancia:
@@ -1008,6 +1071,7 @@ if accion == "Nueva Carta Porte":
                 "folio": folio_generado,
                 "nombre_emisor": nombre_emisor,
                 "rfc_emisor": rfc_emisor,
+                "regimen_emisor": regimen_emisor,
                 "num_permiso_sct": num_permiso_sct,
                 "nombre_chofer": nombre_chofer,
                 "rfc_chofer": rfc_chofer,
@@ -1022,17 +1086,31 @@ if accion == "Nueva Carta Porte":
                 "num_poliza": num_poliza,
                 "rfc_origen": rfc_origen,
                 "nombre_origen": nombre_origen,
+                "cp_origen": cp_origen,
                 "fecha_salida": f"{f_salida_date.strftime('%d/%m/%Y')} {hora_salida_str}",
+                "dist_origen": f"{dist_origen_num:,.1f} km",
                 "dir_origen": dir_origen_final,
                 "rfc_destino": rfc_destino,
                 "nombre_destino": nombre_destino,
                 "fecha_llegada": f"{f_llegada_date.strftime('%d/%m/%Y')} {hora_llegada_str}",
+                "dist_destino": f"{dist_destino_num:,.1f} km",
                 "dir_destino": dir_destino_final,
+                "regimen_receptor": regimen_receptor,
+                "uso_cfdi": uso_cfdi,
                 "cantidad_mercancia": cantidad_texto,
                 "clave_unidad_sat": clave_unidad_sat,
                 "desc_mercancia": desc_mercancia,
                 "clave_prod_sat": clave_prod_sat,
                 "peso_mercancia": peso_texto,
+                "precio_unitario": float(precio_unitario_gas),
+                "subtotal_num": float(subtotal_calculado),
+                "iva_num": float(iva_calculado),
+                "total_num": float(total_calculado),
+                "valor_mercancia": f"${subtotal_calculado:,.2f}",
+                "metodo_pago": metodo_pago,
+                "forma_pago": forma_pago,
+                "moneda": moneda_input,
+                "observaciones": observaciones_extra,
             }
             guardada = guardar_carta_supabase(datos_carta)
             st.session_state.ultima_carta_xaloztoc = datos_carta
