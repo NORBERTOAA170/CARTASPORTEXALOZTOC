@@ -307,7 +307,9 @@ def generar_pdf(d):
         gris_linea = (175, 190, 195)
         gris_fila = (242, 245, 247)
         texto_oscuro = (30, 35, 40)
-        texto_gris = (110, 120, 130)
+        texto_gris = (90, 100, 110)
+
+        ahora_pdf = dt.datetime.now(ZoneInfo("America/Mexico_City")).strftime("%d/%m/%Y %H:%M:%S")
 
         folio_val = d.get("folio", "0000001")
         razon_social = d.get("nombre_emisor") or "GAS XALOZTOC"
@@ -352,50 +354,47 @@ def generar_pdf(d):
             linea_divisora(verde_teal, 0.45)
             pdf.ln(3.5)
 
-        # ===== ENCABEZADO (SIN FECHA DE EMISIÓN) =====
+        # ===== ENCABEZADO CON FECHA DE EXPEDICIÓN =====
         if RUTA_LOGO and os.path.exists(RUTA_LOGO):
             try:
-                pdf.image(RUTA_LOGO, 14, 11, 36)
+                pdf.image(RUTA_LOGO, 14, 11, 34)
             except Exception:
                 pass
 
-        pdf.set_xy(54, 11)
+        pdf.set_xy(52, 11)
         pdf.set_font("helvetica", "B", 16)
         pdf.set_text_color(*verde_teal)
-        pdf.cell(72, 8, safe_str("Carta Porte"), ln=1)
+        pdf.cell(60, 8, safe_str("Carta Porte"), ln=1)
 
-        pdf.set_x(54)
-        pdf.set_font("helvetica", "B", 8.5)
+        pdf.set_x(52)
+        pdf.set_font("helvetica", "B", 8)
         pdf.set_text_color(*texto_oscuro)
-        pdf.cell(72, 5, safe_str(razon_social.upper()), ln=1)
+        pdf.cell(60, 5, safe_str(razon_social.upper()), ln=1)
 
-        # Cuadro superior derecho: Folio, Serie, Lugar de Expedición, Tipo
-        x_box = 128
-        y_box = 11
-        w_box = 70
-        pdf.set_draw_color(*gris_linea)
-        pdf.set_line_width(0.3)
-        pdf.rect(x_box, y_box, w_box, 20)
-
+        # Bloque superior derecho: Folio, Serie, Fecha de Expedición, Lugar de Expedición, Tipo
+        x_enc = 104
+        y_enc = 12
         cols_enc = [
-            ("Folio", folio_val, 14),
-            ("Serie", "-", 12),
-            ("Lugar de Expedición", "91400", 24),
-            ("Tipo", "Traslado", 20),
+            ("Folio:", folio_val, 18),
+            ("Serie:", "-", 11),
+            ("Fecha de Expedición:", ahora_pdf, 34),
+            ("Lugar de Expedición:", "91400", 19),
+            ("Tipo:", "Traslado", 14),
         ]
-        x_cur = x_box
+        x_cur = x_enc
         for lbl, val, w_c in cols_enc:
-            pdf.set_xy(x_cur, y_box + 2)
-            pdf.set_font("helvetica", "B", 7)
-            pdf.set_text_color(*texto_oscuro)
-            pdf.cell(w_c, 4.5, safe_str(lbl), align="C", ln=0)
-            pdf.set_xy(x_cur, y_box + 9.5)
-            pdf.set_font("helvetica", "", 7.5)
+            pdf.set_xy(x_cur, y_enc)
+            pdf.set_font("helvetica", "", 6.5)
             pdf.set_text_color(*texto_gris)
-            pdf.cell(w_c, 4.5, safe_str(val), align="C", ln=0)
+            pdf.multi_cell(w_c, 3.2, safe_str(lbl), align="L")
+
+            pdf.set_xy(x_cur, y_enc + 7.5)
+            pdf.set_font("helvetica", "B", 6.8)
+            pdf.set_text_color(*texto_oscuro)
+            pdf.multi_cell(w_c, 3.4, safe_str(val), align="L")
             x_cur += w_c
 
-        pdf.set_y(36)
+        pdf.set_y(35)
         linea_divisora(gris_linea, 0.3)
         pdf.ln(4.5)
 
@@ -553,42 +552,66 @@ def generar_pdf(d):
         pdf.cell(42, 5.5, safe_str("SIN DEFINIR"), ln=0)
         pdf.cell(106, 5.5, safe_str(destino_dir), ln=1)
 
-        # ===== MERCANCÍAS =====
+        # ===== MERCANCÍAS (BIEN SEPARADO Y SIN ENCIMARSE) =====
         titulo_seccion("Mercancías")
-        pdf.set_font("helvetica", "B", 7.5)
-        pdf.cell(38, 5, safe_str("Peso Bruto Total"), ln=0)
-        pdf.cell(35, 5, safe_str("Unidad Peso"), ln=0)
-        pdf.cell(113, 5, safe_str("Núm. Mercancias"), ln=1)
-
-        pdf.set_font("helvetica", "", 7.5)
         peso_bruto_txt = peso_merc if peso_merc and peso_merc != "N/A" else cant_merc
-        pdf.cell(38, 5.5, safe_str(peso_bruto_txt), ln=0)
-        pdf.cell(35, 5.5, safe_str("LTR" if "Autotanque" in tipo_uni else "KGM"), ln=0)
-        pdf.cell(113, 5.5, safe_str("1"), ln=1)
-        pdf.ln(2)
+        clave_unid_limpia = unid_sat.split(" ")[0] if unid_sat else ("LTR" if "Autotanque" in tipo_uni else "H87")
 
+        # Fila 1 Mercancías: Peso Bruto Total | Unidad Peso | Núm. Mercancias
+        y_m1 = pdf.get_y()
         pdf.set_font("helvetica", "B", 7.5)
-        pdf.cell(50, 5, safe_str("Descripcion"), ln=0)
-        pdf.cell(34, 5, safe_str("Cantidad"), ln=0)
-        pdf.cell(28, 5, safe_str("Clave Unidad"), ln=0)
-        pdf.cell(36, 5, safe_str("Material Peligroso"), ln=0)
-        pdf.cell(38, 5, safe_str("Clave Material"), ln=1)
+        pdf.set_xy(12, y_m1)
+        pdf.cell(74, 5, safe_str("Peso Bruto Total"), ln=0)
+        pdf.cell(42, 5, safe_str("Unidad Peso"), ln=0)
+        pdf.cell(70, 5, safe_str("Núm. Mercancias"), ln=1)
+
+        y_m1_val = pdf.get_y()
+        pdf.set_font("helvetica", "", 7.5)
+        pdf.set_xy(12, y_m1_val)
+        pdf.multi_cell(72, 4.2, safe_str(peso_bruto_txt))
+        y_m1_end = pdf.get_y()
+
+        pdf.set_xy(86, y_m1_val)
+        pdf.cell(42, 5, safe_str("LTR" if "Autotanque" in tipo_uni else "KGM"), ln=0)
+        pdf.cell(70, 5, safe_str("1"), ln=1)
+
+        pdf.set_y(max(y_m1_end, y_m1_val + 5) + 4)
+
+        # Fila 2 Mercancías: Descripcion | Cantidad | Clave Unidad | Material Peligroso | Clave Material
+        y_m2 = pdf.get_y()
+        pdf.set_font("helvetica", "B", 7.5)
+        pdf.set_xy(12, y_m2)
+        pdf.cell(44, 5, safe_str("Descripcion"), ln=0)
+        pdf.cell(56, 5, safe_str("Cantidad"), ln=0)
+        pdf.cell(24, 5, safe_str("Clave Unidad"), ln=0)
+        pdf.cell(34, 5, safe_str("Material Peligroso"), ln=0)
+        pdf.cell(28, 5, safe_str("Clave Material"), ln=1)
+
+        y_m2_val = pdf.get_y()
+        pdf.set_font("helvetica", "", 7.5)
+        pdf.set_xy(12, y_m2_val)
+        pdf.multi_cell(42, 4.2, safe_str(desc_merc))
+        y_end_d = pdf.get_y()
+
+        pdf.set_xy(56, y_m2_val)
+        pdf.multi_cell(54, 4.2, safe_str(cant_merc))
+        y_end_c = pdf.get_y()
+
+        pdf.set_xy(112, y_m2_val)
+        pdf.cell(24, 5, safe_str(clave_unid_limpia), ln=0)
+        pdf.cell(34, 5, safe_str("Sí"), ln=0)
+        pdf.cell(28, 5, safe_str("1075"), ln=1)
+
+        pdf.set_y(max(y_end_d, y_end_c, y_m2_val + 5) + 4)
+
+        # Fila 3 Mercancías: Peso en KG | Valor Mercancia
+        pdf.set_font("helvetica", "B", 7.5)
+        pdf.cell(55, 5, safe_str("Peso en KG"), ln=0)
+        pdf.cell(131, 5, safe_str("Valor Mercancia"), ln=1)
 
         pdf.set_font("helvetica", "", 7.5)
-        pdf.cell(50, 5.5, safe_str(desc_merc), ln=0)
-        pdf.cell(34, 5.5, safe_str(cant_merc), ln=0)
-        pdf.cell(28, 5.5, safe_str(unid_sat.split(" ")[0] if unid_sat else "LTR"), ln=0)
-        pdf.cell(36, 5.5, safe_str("Sí"), ln=0)
-        pdf.cell(38, 5.5, safe_str("1075"), ln=1)
-        pdf.ln(2)
-
-        pdf.set_font("helvetica", "B", 7.5)
-        pdf.cell(45, 5, safe_str("Peso en KG"), ln=0)
-        pdf.cell(141, 5, safe_str("Valor Mercancia"), ln=1)
-
-        pdf.set_font("helvetica", "", 7.5)
-        pdf.cell(45, 5.5, safe_str(peso_merc if peso_merc and peso_merc != "N/A" else "-"), ln=0)
-        pdf.cell(141, 5.5, safe_str("$ 0"), ln=1)
+        pdf.cell(55, 5.5, safe_str(peso_merc if peso_merc and peso_merc != "N/A" else "-"), ln=0)
+        pdf.cell(131, 5.5, safe_str("$ 0"), ln=1)
 
         # ===== AUTOTRANSPORTE FEDERAL =====
         titulo_seccion("Autotransporte Federal")
@@ -599,7 +622,7 @@ def generar_pdf(d):
         pdf.set_font("helvetica", "", 7.5)
         pdf.cell(45, 5.5, safe_str("TPAF01" if "Autotanque" in tipo_uni else "TPXX00"), ln=0)
         pdf.cell(141, 5.5, safe_str(permiso_sct), ln=1)
-        pdf.ln(2)
+        pdf.ln(2.5)
 
         pdf.set_font("helvetica", "B", 7.5)
         pdf.cell(34, 5, safe_str("Identificación Vehicular"), ln=0)
@@ -612,7 +635,7 @@ def generar_pdf(d):
         pdf.cell(44, 5.5, safe_str(tipo_uni), ln=0)
         pdf.cell(36, 5.5, safe_str(placas_uni), ln=0)
         pdf.cell(72, 5.5, safe_str(f"{marca_uni} | Eco: {eco_uni} | Cap: {cap_uni}"), ln=1)
-        pdf.ln(2)
+        pdf.ln(2.5)
 
         pdf.set_font("helvetica", "B", 7.5)
         pdf.cell(34, 5, safe_str("Seguros"), ln=0)
