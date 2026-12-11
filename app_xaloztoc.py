@@ -297,6 +297,230 @@ def generar_qr_tempfile(contenido):
         return None
 
 
+def _extraer_url_publica(res_url):
+    if isinstance(res_url, dict):
+        return res_url.get("publicUrl") or res_url.get("public_url") or ""
+    if hasattr(res_url, "public_url"):
+        return getattr(res_url, "public_url") or ""
+    return str(res_url or "")
+
+
+def _salida_pdf_a_bytes(pdf):
+    out = pdf.output(dest="S")
+    if isinstance(out, str):
+        return out.encode("latin1")
+    return bytes(out)
+
+
+def construir_factura_qr_bytes(d):
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_auto_page_break(auto=True, margin=16)
+    pdf.add_page()
+
+    verde_teal = (0, 128, 138)
+    gris_linea = (175, 190, 195)
+    gris_fila = (242, 245, 247)
+    texto_oscuro = (30, 35, 40)
+    texto_gris = (90, 100, 110)
+
+    ahora_pdf = dt.datetime.now(ZoneInfo("America/Mexico_City")).strftime("%d/%m/%Y %H:%M:%S")
+    folio_val = d.get("folio", "0000001")
+    razon_social = d.get("nombre_emisor") or "GAS XALOZTOC"
+    rfc_emisor = d.get("rfc_emisor") or ""
+    regimen_emisor = d.get("regimen_emisor") or "601 - Rég. General de Ley Personas Morales"
+    permiso_sct = d.get("num_permiso_sct") or ""
+    cp_expedicion = (d.get("cp_origen") or "").strip() or "Por definir"
+
+    origen_dir = d.get("dir_origen") or ""
+    destino_nom = d.get("nombre_destino") or ""
+    destino_rfc = (d.get("rfc_destino") or "").strip()
+    destino_dir = d.get("dir_destino") or ""
+    regimen_receptor = d.get("regimen_receptor") or "601 - General de Ley Personas Morales"
+    uso_cfdi = d.get("uso_cfdi") or "S01 - Sin efectos fiscales"
+
+    cant_merc = d.get("cantidad_mercancia") or ""
+    unid_sat = d.get("clave_unidad_sat") or ""
+    desc_merc = d.get("desc_mercancia") or ""
+    prod_sat = d.get("clave_prod_sat") or ""
+    tipo_uni = d.get("tipo_unidad") or ""
+
+    precio_unit = float(d.get("precio_unitario") or 0.0)
+    subtotal_num = float(d.get("subtotal_num") or 0.0)
+    iva_num = float(d.get("iva_num") or 0.0)
+    total_num = float(d.get("total_num") or 0.0)
+
+    metodo_pago = d.get("metodo_pago") or "PUE - Pago en una sola exhibición"
+    forma_pago = d.get("forma_pago") or "03 - Transferencia electrónica de fondos"
+    moneda_val = d.get("moneda") or "MXN"
+
+    def linea_divisora(color=gris_linea, grosor=0.35):
+        pdf.set_draw_color(*color)
+        pdf.set_line_width(grosor)
+        y = pdf.get_y()
+        pdf.line(12, y, 198, y)
+
+    if RUTA_LOGO and os.path.exists(RUTA_LOGO):
+        try:
+            pdf.image(RUTA_LOGO, 14, 11, 34)
+        except Exception:
+            pass
+
+    pdf.set_xy(52, 11)
+    pdf.set_font("helvetica", "B", 14.5)
+    pdf.set_text_color(*verde_teal)
+    pdf.cell(54, 8, safe_str("Factura"), ln=1)
+
+    pdf.set_x(52)
+    pdf.set_font("helvetica", "B", 8)
+    pdf.set_text_color(*texto_oscuro)
+    pdf.cell(54, 5, safe_str(razon_social.upper()), ln=1)
+
+    x_enc = 104
+    y_enc = 12
+    cols_enc = [
+        ("Folio:", folio_val, 17),
+        ("Serie:", "-", 10),
+        ("Fecha de Expedición:", ahora_pdf, 34),
+        ("Lugar de Expedición:", cp_expedicion, 20),
+        ("Tipo:", "Ingreso", 13),
+    ]
+    x_cur = x_enc
+    for lbl, val, w_c in cols_enc:
+        pdf.set_xy(x_cur, y_enc)
+        pdf.set_font("helvetica", "", 6.5)
+        pdf.set_text_color(*texto_gris)
+        pdf.multi_cell(w_c, 3.2, safe_str(lbl), align="L")
+
+        pdf.set_xy(x_cur, y_enc + 7.5)
+        pdf.set_font("helvetica", "B", 6.8)
+        pdf.set_text_color(*texto_oscuro)
+        pdf.multi_cell(w_c, 3.4, safe_str(val), align="L")
+        x_cur += w_c
+
+    pdf.set_y(35)
+    linea_divisora(gris_linea, 0.3)
+    pdf.ln(4.5)
+
+    y_er = pdf.get_y()
+    pdf.set_xy(12, y_er)
+    pdf.set_font("helvetica", "B", 8.5)
+    pdf.set_text_color(*verde_teal)
+    pdf.cell(92, 5.5, safe_str("Datos Emisor:"), ln=1)
+
+    pdf.set_x(12)
+    pdf.set_font("helvetica", "B", 7.5)
+    pdf.set_text_color(*texto_oscuro)
+    pdf.multi_cell(92, 4.6, safe_str(f"{razon_social.upper()}\n{rfc_emisor}\n{origen_dir}"))
+    pdf.ln(1)
+    pdf.set_x(12)
+    pdf.set_font("helvetica", "", 7.5)
+    pdf.multi_cell(92, 4.6, safe_str(f"Régimen Fiscal: {regimen_emisor}\nPermiso / CSD: {permiso_sct}"))
+    y_fin_izq = pdf.get_y()
+
+    pdf.set_xy(108, y_er)
+    pdf.set_font("helvetica", "B", 8.5)
+    pdf.set_text_color(*verde_teal)
+    pdf.cell(90, 5.5, safe_str("Datos Receptor:"), ln=1)
+
+    pdf.set_x(108)
+    pdf.set_font("helvetica", "B", 7.5)
+    pdf.set_text_color(*texto_oscuro)
+    pdf.multi_cell(90, 4.6, safe_str(f"{destino_nom.upper()}\n{destino_rfc}\n{destino_dir}"))
+    pdf.ln(1)
+    pdf.set_x(108)
+    pdf.set_font("helvetica", "", 7.5)
+    pdf.multi_cell(90, 4.6, safe_str(f"Régimen Fiscal: {regimen_receptor}\nUso CFDI: {uso_cfdi}"))
+    y_fin_der = pdf.get_y()
+
+    pdf.set_y(max(y_fin_izq, y_fin_der) + 4.5)
+    linea_divisora(gris_linea, 0.3)
+    pdf.ln(4.5)
+
+    anchos_c = [12, 18, 46, 18, 15, 22, 23, 32]
+    headers_c = ["Cant.", "Artículo", "Descripción", "Clave SAT", "Ud. SAT", "Precio Unitario", "Impuestos", "Importe"]
+    pdf.set_font("helvetica", "B", 7.5)
+    pdf.set_text_color(*verde_teal)
+    x_c = 12
+    for h_txt, w_col in zip(headers_c, anchos_c):
+        pdf.set_xy(x_c, pdf.get_y())
+        pdf.cell(w_col, 6, safe_str(h_txt), align="C", ln=0)
+        x_c += w_col
+    pdf.ln(7)
+    linea_divisora(gris_linea, 0.25)
+
+    pdf.set_fill_color(*gris_fila)
+    pdf.set_font("helvetica", "", 7.5)
+    pdf.set_text_color(*texto_oscuro)
+    y_fila = pdf.get_y() + 2
+    pdf.rect(12, y_fila, 186, 14, style="F")
+
+    clave_unid = unid_sat.split(" ")[0] if unid_sat else ("LTR" if "Autotanque" in tipo_uni else "H87")
+    valores_c = [
+        "1",
+        "GAS LP",
+        f"{desc_merc} ({cant_merc})",
+        prod_sat.split(" ")[0] if prod_sat else "15111510",
+        clave_unid,
+        f"${precio_unit:,.2f}",
+        f"${iva_num:,.2f}",
+        f"${subtotal_num:,.2f}",
+    ]
+    x_c = 12
+    for val_txt, w_col in zip(valores_c, anchos_c):
+        pdf.set_xy(x_c + 0.5, y_fila + 2.5)
+        pdf.multi_cell(w_col - 1, 4.0, safe_str(val_txt), align="C")
+        x_c += w_col
+
+    pdf.set_y(y_fila + 16.5)
+    linea_divisora(gris_linea, 0.25)
+    pdf.ln(5)
+
+    y_tot = pdf.get_y()
+    pdf.set_xy(12, y_tot)
+    pdf.set_font("helvetica", "", 7.5)
+    pdf.set_text_color(*texto_oscuro)
+    pdf.multi_cell(
+        120,
+        4.8,
+        safe_str(
+            f"Nota:\n"
+            f"Importe calculado: ${total_num:,.2f} {moneda_val}\n"
+            f"Método de pago: {metodo_pago}\n"
+            f"Forma de pago: {forma_pago}   Exportación: No aplica\n"
+            f"Moneda: {moneda_val}   Tipo Cambio: $1.00   Cond. Pago: -\n"
+            f"Documento de control interno - Gas Xaloztoc"
+        ),
+    )
+    y_fin_nota = pdf.get_y()
+
+    pdf.set_xy(135, y_tot)
+    pdf.set_font("helvetica", "", 8)
+    for lbl_t, val_t in [
+        ("Subtotal", f"${subtotal_num:,.2f}"),
+        ("IVA Trasladado (16%)", f"${iva_num:,.2f}"),
+        ("Total", f"${total_num:,.2f}"),
+    ]:
+        pdf.set_x(135)
+        pdf.cell(35, 6.2, safe_str(lbl_t), align="R", ln=0)
+        pdf.set_font("helvetica", "B" if lbl_t == "Total" else "", 9 if lbl_t == "Total" else 8)
+        pdf.cell(28, 6.2, safe_str(val_t), align="R", ln=1)
+        pdf.set_font("helvetica", "", 8)
+    y_fin_totales = pdf.get_y()
+
+    pdf.set_y(max(y_fin_nota, y_fin_totales) + 6)
+    linea_divisora(verde_teal, 0.4)
+    pdf.ln(4)
+    pdf.set_font("helvetica", "", 7.5)
+    pdf.set_text_color(*texto_gris)
+    pdf.multi_cell(
+        186,
+        4.5,
+        safe_str(f"Comprobante de Factura vinculada al Folio {folio_val} de {razon_social.upper()}."),
+    )
+
+    return _salida_pdf_a_bytes(pdf)
+
+
 def construir_pdf_bytes(d, url_qr_pdf):
     qr_path = None
     try:
@@ -358,8 +582,6 @@ def construir_pdf_bytes(d, url_qr_pdf):
         total_num = float(d.get("total_num") or 0.0)
         valor_merc_txt = d.get("valor_mercancia") or f"${subtotal_num:,.2f}"
 
-        metodo_pago = d.get("metodo_pago") or "PUE - Pago en una sola exhibición"
-        forma_pago = d.get("forma_pago") or "03 - Transferencia electrónica de fondos"
         moneda_val = d.get("moneda") or "MXN"
         obs_extra = (d.get("observaciones") or "").strip()
 
@@ -381,7 +603,7 @@ def construir_pdf_bytes(d, url_qr_pdf):
             linea_divisora(verde_teal, 0.45)
             pdf.ln(margen_despues)
 
-        # ===== ENCABEZADO =====
+        # ===== ENCABEZADO CARTA PORTE =====
         if RUTA_LOGO and os.path.exists(RUTA_LOGO):
             try:
                 pdf.image(RUTA_LOGO, 14, 11, 34)
@@ -391,7 +613,7 @@ def construir_pdf_bytes(d, url_qr_pdf):
         pdf.set_xy(52, 11)
         pdf.set_font("helvetica", "B", 14.5)
         pdf.set_text_color(*verde_teal)
-        pdf.cell(54, 8, safe_str("Factura / Carta Porte"), ln=1)
+        pdf.cell(54, 8, safe_str("Carta Porte"), ln=1)
 
         pdf.set_x(52)
         pdf.set_font("helvetica", "B", 8)
@@ -499,42 +721,6 @@ def construir_pdf_bytes(d, url_qr_pdf):
         linea_divisora(gris_linea, 0.25)
         pdf.ln(5)
 
-        # ===== NOTA Y TOTALES =====
-        y_tot = pdf.get_y()
-        pdf.set_xy(12, y_tot)
-        pdf.set_font("helvetica", "", 7.5)
-        pdf.set_text_color(*texto_oscuro)
-        pdf.multi_cell(
-            120,
-            4.8,
-            safe_str(
-                f"Nota:\n"
-                f"Importe calculado: ${total_num:,.2f} {moneda_val}\n"
-                f"Método de pago: {metodo_pago}\n"
-                f"Forma de pago: {forma_pago}   Exportación: No aplica\n"
-                f"Moneda: {moneda_val}   Tipo Cambio: $1.00   Cond. Pago: -\n"
-                f"Complemento Carta Porte 2.0\n"
-                f"Transporte Internacional: No"
-            ),
-        )
-        y_fin_nota = pdf.get_y()
-
-        pdf.set_xy(135, y_tot)
-        pdf.set_font("helvetica", "", 8)
-        for lbl_t, val_t in [
-            ("Subtotal", f"${subtotal_num:,.2f}"),
-            ("IVA Trasladado (16%)", f"${iva_num:,.2f}"),
-            ("Total", f"${total_num:,.2f}"),
-        ]:
-            pdf.set_x(135)
-            pdf.cell(35, 6.2, safe_str(lbl_t), align="R", ln=0)
-            pdf.set_font("helvetica", "B" if lbl_t == "Total" else "", 9 if lbl_t == "Total" else 8)
-            pdf.cell(28, 6.2, safe_str(val_t), align="R", ln=1)
-            pdf.set_font("helvetica", "", 8)
-        y_fin_totales = pdf.get_y()
-
-        pdf.set_y(max(y_fin_nota, y_fin_totales) + 3)
-
         # ===== UBICACIONES =====
         titulo_seccion("Ubicaciones", margen_antes=7.0, margen_despues=6.0)
         pdf.set_font("helvetica", "B", 7.5)
@@ -582,7 +768,7 @@ def construir_pdf_bytes(d, url_qr_pdf):
 
         pdf.set_font("helvetica", "", 7.5)
         pdf.cell(38, 5.5, safe_str(fecha_lleg), ln=0)
-        pdf.cell(42, 5, safe_str(dist_destino), ln=0)
+        pdf.cell(42, 5.5, safe_str(dist_destino), ln=0)
         pdf.cell(106, 5.5, safe_str(destino_dir), ln=1)
 
         # ===== MERCANCÍAS =====
@@ -711,7 +897,7 @@ def construir_pdf_bytes(d, url_qr_pdf):
         linea_divisora(verde_teal, 0.45)
         pdf.ln(5)
 
-        # ===== PIE CON QR HACIA URL DEL PDF =====
+        # ===== PIE CON QR HACIA FACTURA PDF =====
         qr_path = generar_qr_tempfile(url_qr_pdf)
         y_pie = pdf.get_y()
         if y_pie + 46 > pdf.page_break_trigger:
@@ -731,17 +917,14 @@ def construir_pdf_bytes(d, url_qr_pdf):
             144,
             4.5,
             safe_str(
-                "Representación impresa de Comprobante / Carta Porte.\n"
+                "Representación impresa de Carta Porte.\n"
                 f"Folio: {folio_val}\n"
                 f"Empresa: {razon_social}\n"
-                f"PDF directo: {url_qr_pdf}"
+                f"Factura PDF: {url_qr_pdf}"
             ),
         )
 
-        out = pdf.output(dest="S")
-        if isinstance(out, str):
-            return out.encode("latin1")
-        return bytes(out)
+        return _salida_pdf_a_bytes(pdf)
     finally:
         if qr_path and os.path.exists(qr_path):
             try:
@@ -750,61 +933,30 @@ def construir_pdf_bytes(d, url_qr_pdf):
                 pass
 
 
-def subir_pdf_y_obtener_url(d, pdf_bytes):
+def generar_carta_porte_con_qr_factura(d):
     folio_val = str(d.get("folio") or "0000001").strip()
     sello_tiempo = dt.datetime.now(ZoneInfo("America/Mexico_City")).strftime("%Y%m%d_%H%M%S")
-    nombre_archivo = f"Factura_Gas_Xaloztoc_Folio_{folio_val}_{sello_tiempo}.pdf"
+    nombre_factura_pdf = f"Factura_Gas_Xaloztoc_Folio_{folio_val}_{sello_tiempo}.pdf"
+    factura_bytes = construir_factura_qr_bytes(d)
 
     if supabase is not None:
         try:
             supabase.storage.from_(BUCKET_PDF_XALOZTOC).upload(
-                path=nombre_archivo,
-                file=pdf_bytes,
+                path=nombre_factura_pdf,
+                file=factura_bytes,
                 file_options={"content-type": "application/pdf", "upsert": "true"},
             )
-            url_pub = supabase.storage.from_(BUCKET_PDF_XALOZTOC).get_public_url(nombre_archivo)
-            if isinstance(url_pub, dict):
-                url_str = url_pub.get("publicUrl") or url_pub.get("public_url") or ""
-            else:
-                url_str = str(url_pub or "")
-            if url_str:
-                return url_str, True
-        except Exception as e:
-            st.warning(f"No se pudo subir el PDF a Storage ({e}). El QR usará un respaldo local.")
-
-    return f"FOLIO:{folio_val}|GAS_XALOZTOC|PDF:{nombre_archivo}", False
-
-
-def generar_pdf_con_qr_en_storage(d):
-    folio_val = str(d.get("folio") or "0000001").strip()
-    sello_tiempo = dt.datetime.now(ZoneInfo("America/Mexico_City")).strftime("%Y%m%d_%H%M%S")
-    nombre_archivo = f"Factura_Gas_Xaloztoc_Folio_{folio_val}_{sello_tiempo}.pdf"
-
-    if supabase is not None:
-        url_previa = ""
-        try:
-            res_url = supabase.storage.from_(BUCKET_PDF_XALOZTOC).get_public_url(nombre_archivo)
-            url_previa = res_url.get("publicUrl") if isinstance(res_url, dict) else str(res_url or "")
-        except Exception:
-            url_previa = ""
-
-        pdf_bytes = construir_pdf_bytes(d, url_previa or f"FOLIO:{folio_val}")
-        try:
-            supabase.storage.from_(BUCKET_PDF_XALOZTOC).upload(
-                path=nombre_archivo,
-                file=pdf_bytes,
-                file_options={"content-type": "application/pdf", "upsert": "true"},
+            url_factura = _extraer_url_publica(
+                supabase.storage.from_(BUCKET_PDF_XALOZTOC).get_public_url(nombre_factura_pdf)
             )
-            res_url = supabase.storage.from_(BUCKET_PDF_XALOZTOC).get_public_url(nombre_archivo)
-            url_final = res_url.get("publicUrl") if isinstance(res_url, dict) else str(res_url or "")
-            if url_final:
-                return construir_pdf_bytes(d, url_final), url_final, True
+            if url_factura:
+                carta_bytes = construir_pdf_bytes(d, url_factura)
+                return carta_bytes, factura_bytes, url_factura, True
         except Exception as e:
-            st.warning(f"Aviso al subir PDF a Storage: {e}")
-            return pdf_bytes, url_previa, False
+            st.warning(f"Aviso al subir PDF de factura a Storage: {e}")
 
-    fallback_url = f"FOLIO:{folio_val}|GAS_XALOZTOC|{nombre_archivo}"
-    return construir_pdf_bytes(d, fallback_url), fallback_url, False
+    fallback_url = f"FOLIO:{folio_val}|GAS_XALOZTOC|{nombre_factura_pdf}"
+    return construir_pdf_bytes(d, fallback_url), factura_bytes, fallback_url, False
 
 
 # ================= SOLO INICIO DE SESIÓN AL ARRANCAR =================
@@ -1156,13 +1308,14 @@ if accion == "Nueva Carta Porte":
                 "moneda": moneda_input,
                 "observaciones": observaciones_extra,
             }
-            pdf_bytes, url_pdf_qr, subido_ok = generar_pdf_con_qr_en_storage(datos_carta)
-            datos_carta["url_pdf_qr"] = url_pdf_qr
+            carta_bytes, factura_bytes, url_factura_qr, subido_ok = generar_carta_porte_con_qr_factura(datos_carta)
+            datos_carta["url_pdf_qr"] = url_factura_qr
             guardada = guardar_carta_supabase(datos_carta)
             st.session_state.ultima_carta_xaloztoc = {
                 "datos": datos_carta,
-                "pdf_bytes": pdf_bytes,
-                "url_pdf_qr": url_pdf_qr,
+                "carta_bytes": carta_bytes,
+                "factura_bytes": factura_bytes,
+                "url_factura_qr": url_factura_qr,
                 "subido_ok": subido_ok,
             }
             if guardada:
@@ -1177,11 +1330,11 @@ if accion == "Nueva Carta Porte":
         folio_txt = carta_actual.get("folio", "0000001")
         chofer_txt = carta_actual.get("nombre_chofer", "OPERADOR")
         if paquete.get("subido_ok"):
-            st.caption(f"PDF alojado en Storage para el QR: {paquete.get('url_pdf_qr')}")
+            st.caption(f"Factura PDF alojada en Storage para el QR: {paquete.get('url_factura_qr')}")
         st.download_button(
-            label=f"Descargar Factura / Carta Porte #{folio_txt} - {chofer_txt}",
-            data=paquete["pdf_bytes"],
-            file_name=f"Factura_Gas_Xaloztoc_Folio_{folio_txt}_{chofer_txt.replace(' ', '_')}.pdf",
+            label=f"Descargar Carta Porte #{folio_txt} - {chofer_txt}",
+            data=paquete["carta_bytes"],
+            file_name=f"Carta_Porte_Gas_Xaloztoc_Folio_{folio_txt}_{chofer_txt.replace(' ', '_')}.pdf",
             mime="application/pdf",
             key="dl_xaloztoc_actual",
             use_container_width=True,
@@ -1213,9 +1366,9 @@ elif accion == "Historial de Documentos":
                     url_hist_qr = carta.get("url_pdf_qr") or f"FOLIO:{carta.get('folio', '0000001')}"
                     pdf_hist_bytes = construir_pdf_bytes(carta, url_hist_qr)
                     st.download_button(
-                        label="Descargar PDF",
+                        label="Descargar Carta Porte",
                         data=pdf_hist_bytes,
-                        file_name=f"Factura_Gas_Xaloztoc_Folio_{carta.get('folio', '0000001')}.pdf",
+                        file_name=f"Carta_Porte_Gas_Xaloztoc_Folio_{carta.get('folio', '0000001')}.pdf",
                         mime="application/pdf",
                         key=f"dl_hist_xal_{idx}",
                         use_container_width=True,
