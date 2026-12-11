@@ -300,135 +300,395 @@ def generar_pdf(d):
     qr_path = None
     try:
         pdf = FPDF(orientation="P", unit="mm", format="A4")
+        pdf.set_auto_page_break(auto=True, margin=12)
         pdf.add_page()
 
+        verde_teal = (0, 128, 138)
+        gris_linea = (175, 190, 195)
+        gris_fila = (242, 245, 247)
+        texto_oscuro = (30, 35, 40)
+        texto_gris = (110, 120, 130)
+
+        folio_val = d.get("folio", "0000001")
+        razon_social = d.get("nombre_emisor") or "GAS XALOZTOC"
+        rfc_emisor = d.get("rfc_emisor") or ""
+        permiso_sct = d.get("num_permiso_sct") or ""
+        chofer_nom = d.get("nombre_chofer") or ""
+        chofer_rfc = d.get("rfc_chofer") or ""
+        tipo_lic = d.get("tipo_licencia") or ""
+        num_lic = d.get("num_licencia") or ""
+        tipo_uni = d.get("tipo_unidad") or ""
+        eco_uni = d.get("eco_unidad") or ""
+        placas_uni = d.get("placas") or ""
+        marca_uni = d.get("marca_modelo") or ""
+        cap_uni = d.get("capacidad") or ""
+        aseg_uni = d.get("aseguradora") or ""
+        poliza_uni = d.get("num_poliza") or ""
+        origen_nom = d.get("nombre_origen") or ""
+        origen_rfc = d.get("rfc_origen") or ""
+        origen_dir = d.get("dir_origen") or ""
+        fecha_sal = d.get("fecha_salida") or ""
+        destino_nom = d.get("nombre_destino") or ""
+        destino_rfc = d.get("rfc_destino") or ""
+        destino_dir = d.get("dir_destino") or ""
+        fecha_lleg = d.get("fecha_llegada") or ""
+        cant_merc = d.get("cantidad_mercancia") or ""
+        unid_sat = d.get("clave_unidad_sat") or ""
+        desc_merc = d.get("desc_mercancia") or ""
+        prod_sat = d.get("clave_prod_sat") or ""
+        peso_merc = d.get("peso_mercancia") or ""
+
+        def linea_divisora(color=gris_linea, grosor=0.35):
+            pdf.set_draw_color(*color)
+            pdf.set_line_width(grosor)
+            y = pdf.get_y()
+            pdf.line(12, y, 198, y)
+
+        def titulo_seccion(texto):
+            pdf.ln(3)
+            pdf.set_font("helvetica", "B", 10)
+            pdf.set_text_color(*texto_oscuro)
+            pdf.cell(0, 5.5, safe_str(texto), align="C", ln=True)
+            linea_divisora(verde_teal, 0.45)
+            pdf.ln(1.5)
+
+        # ===== ENCABEZADO (SIN FECHA DE EMISIÓN) =====
         if RUTA_LOGO and os.path.exists(RUTA_LOGO):
             try:
-                pdf.image(RUTA_LOGO, 12, 8, 34)
+                pdf.image(RUTA_LOGO, 14, 10, 34)
             except Exception:
                 pass
 
-        razon_social = d.get("nombre_emisor") or "GAS XALOZTOC"
-        pdf.set_font("helvetica", "B", 14)
-        pdf.cell(0, 8, safe_str(razon_social.upper()), align="C", ln=True)
-        pdf.set_font("helvetica", "B", 11)
-        pdf.cell(0, 6, safe_str("CARTA PORTE"), align="C", ln=True)
-        pdf.set_font("helvetica", "", 8)
+        pdf.set_xy(52, 10)
+        pdf.set_font("helvetica", "B", 15)
+        pdf.set_text_color(*verde_teal)
+        pdf.cell(90, 7, safe_str("Carta Porte"), ln=1)
 
-        folio_val = d.get("folio", "0000001")
-        pdf.cell(0, 5, safe_str(f"FOLIO: {folio_val}"), align="C", ln=True)
-        pdf.ln(4)
-
-        def seccion_pdf(titulo):
-            pdf.set_fill_color(220, 225, 230)
-            pdf.set_font("helvetica", "B", 9)
-            pdf.cell(0, 6, safe_str(f"  {titulo}"), fill=True, ln=True)
-            pdf.ln(2)
-
-        seccion_pdf("1. DATOS DEL EMISOR Y PERMISO DE DISTRIBUCIÓN")
-        pdf.set_font("helvetica", "", 8)
-        pdf.cell(95, 5, safe_str(f"Empresa / Razón Social: {d.get('nombre_emisor', '')}"), ln=0)
-        pdf.cell(95, 5, safe_str(f"RFC Emisor: {d.get('rfc_emisor', '')}"), ln=1)
-        pdf.cell(0, 5, safe_str(f"Permiso Distribución Gas LP: {d.get('num_permiso_sct', '')}"), ln=1)
-        pdf.ln(3)
-
-        seccion_pdf("2. DATOS DEL OPERADOR / CHOFER (FIGURA TRANSPORTE)")
-        pdf.set_font("helvetica", "", 8)
-        pdf.cell(95, 5, safe_str(f"Chofer: {d.get('nombre_chofer', '')}"), ln=0)
-        pdf.cell(95, 5, safe_str(f"RFC Chofer: {d.get('rfc_chofer', '')}"), ln=1)
-        pdf.cell(95, 5, safe_str(f"Tipo de Licencia: {d.get('tipo_licencia', '')}"), ln=0)
-        pdf.cell(95, 5, safe_str(f"Número de Licencia: {d.get('num_licencia', '')}"), ln=1)
-        pdf.ln(3)
-
-        seccion_pdf("3. DATOS DE LA UNIDAD Y SEGURO DE RESPONSABILIDAD")
-        pdf.set_font("helvetica", "", 8)
-        pdf.cell(95, 5, safe_str(f"Unidad: {d.get('tipo_unidad', '')} - Eco: {d.get('eco_unidad', '')}"), ln=0)
-        pdf.cell(95, 5, safe_str(f"Placas: {d.get('placas', '')}"), ln=1)
-        pdf.cell(95, 5, safe_str(f"Marca/Modelo: {d.get('marca_modelo', '')} (Cap: {d.get('capacidad', '')})"), ln=0)
-        pdf.cell(95, 5, safe_str(f"Aseguradora: {d.get('aseguradora', '')} | Póliza: {d.get('num_poliza', '')}"), ln=1)
-        pdf.ln(3)
-
-        seccion_pdf("4. RUTA DE TRÁNSITO (ORIGEN Y DESTINO)")
+        pdf.set_x(52)
         pdf.set_font("helvetica", "B", 8)
-        pdf.cell(18, 5, safe_str("ORIGEN:"), ln=0)
-        pdf.set_font("helvetica", "", 8)
-        pdf.cell(100, 5, safe_str(f"{d.get('nombre_origen', '')}"), ln=0)
-        pdf.set_font("helvetica", "B", 8)
-        pdf.cell(12, 5, safe_str("RFC:"), ln=0)
-        pdf.set_font("helvetica", "", 8)
-        pdf.cell(0, 5, safe_str(f"{d.get('rfc_origen', '')}"), ln=1)
+        pdf.set_text_color(*texto_oscuro)
+        pdf.cell(90, 4.5, safe_str(razon_social.upper()), ln=1)
 
-        pdf.set_font("helvetica", "B", 8)
-        pdf.cell(28, 5, safe_str("Fecha de Salida:"), ln=0)
-        pdf.set_font("helvetica", "", 8)
-        pdf.cell(0, 5, safe_str(f"{d.get('fecha_salida', '')}"), ln=1)
+        # Cuadro superior derecho: Folio, Serie, Lugar de Expedición, Tipo
+        x_box = 128
+        y_box = 10
+        w_box = 70
+        pdf.set_draw_color(*gris_linea)
+        pdf.set_line_width(0.3)
+        pdf.rect(x_box, y_box, w_box, 18)
 
-        pdf.set_font("helvetica", "B", 8)
-        pdf.cell(18, 5, safe_str("Dirección:"), ln=0)
-        pdf.set_font("helvetica", "", 8)
-        pdf.multi_cell(0, 5, safe_str(f"{d.get('dir_origen', '')}"))
+        cols_enc = [
+            ("Folio", folio_val, 14),
+            ("Serie", "-", 12),
+            ("Lugar de Expedición", "91400", 24),
+            ("Tipo", "Traslado", 20),
+        ]
+        x_cur = x_box
+        for lbl, val, w_c in cols_enc:
+            pdf.set_xy(x_cur, y_box + 1.5)
+            pdf.set_font("helvetica", "B", 7)
+            pdf.set_text_color(*texto_oscuro)
+            pdf.cell(w_c, 4, safe_str(lbl), align="C", ln=0)
+            pdf.set_xy(x_cur, y_box + 7)
+            pdf.set_font("helvetica", "", 7)
+            pdf.set_text_color(*texto_gris)
+            pdf.cell(w_c, 4, safe_str(val), align="C", ln=0)
+            x_cur += w_c
+
+        pdf.set_y(32)
+        linea_divisora(gris_linea, 0.3)
         pdf.ln(2)
 
-        seccion_pdf("5. DESTINO")
+        # ===== EMISOR Y RECEPTOR =====
+        y_er = pdf.get_y()
+        pdf.set_xy(12, y_er)
         pdf.set_font("helvetica", "B", 8)
-        pdf.cell(18, 5, safe_str("DESTINO:"), ln=0)
-        pdf.set_font("helvetica", "", 8)
-        pdf.cell(100, 5, safe_str(f"{d.get('nombre_destino', '')}"), ln=0)
-        pdf.set_font("helvetica", "B", 8)
-        pdf.cell(12, 5, safe_str("RFC:"), ln=0)
-        pdf.set_font("helvetica", "", 8)
-        rfc_dest_val = d.get("rfc_destino", "") if str(d.get("rfc_destino", "")).strip() else "S/N (Público General)"
-        pdf.cell(0, 5, safe_str(f"{rfc_dest_val}"), ln=1)
+        pdf.set_text_color(*verde_teal)
+        pdf.cell(92, 4.5, safe_str("Datos Emisor:"), ln=1)
 
-        pdf.set_font("helvetica", "B", 8)
-        pdf.cell(28, 5, safe_str("Llegada Estimada:"), ln=0)
-        pdf.set_font("helvetica", "", 8)
-        pdf.cell(0, 5, safe_str(f"{d.get('fecha_llegada', '')}"), ln=1)
+        pdf.set_x(12)
+        pdf.set_font("helvetica", "B", 7.5)
+        pdf.set_text_color(*texto_oscuro)
+        pdf.multi_cell(92, 3.8, safe_str(f"{razon_social.upper()}\n{rfc_emisor}\n{origen_dir}"))
+        pdf.set_x(12)
+        pdf.set_font("helvetica", "", 7)
+        pdf.multi_cell(92, 3.8, safe_str(f"Régimen Fiscal: 601 - Rég. General de Ley Personas Morales\nPermiso / CSD: {permiso_sct}"))
+        y_fin_izq = pdf.get_y()
 
+        pdf.set_xy(108, y_er)
         pdf.set_font("helvetica", "B", 8)
-        pdf.cell(18, 5, safe_str("Dirección:"), ln=0)
-        pdf.set_font("helvetica", "", 8)
-        pdf.multi_cell(0, 5, safe_str(f"{d.get('dir_destino', '')}"))
+        pdf.set_text_color(*verde_teal)
+        pdf.cell(90, 4.5, safe_str("Datos Receptor:"), ln=1)
+
+        pdf.set_x(108)
+        pdf.set_font("helvetica", "B", 7.5)
+        pdf.set_text_color(*texto_oscuro)
+        dest_rfc_txt = destino_rfc if str(destino_rfc).strip() else "XAXX010101000"
+        pdf.multi_cell(90, 3.8, safe_str(f"{destino_nom.upper()}\n{dest_rfc_txt}\n{destino_dir}"))
+        pdf.set_x(108)
+        pdf.set_font("helvetica", "", 7)
+        pdf.multi_cell(90, 3.8, safe_str("Régimen Fiscal: 601 - General de Ley Personas Morales\nUso CFDI: S01 - Sin efectos fiscales"))
+        y_fin_der = pdf.get_y()
+
+        pdf.set_y(max(y_fin_izq, y_fin_der) + 2)
+        linea_divisora(gris_linea, 0.3)
+        pdf.ln(2)
+
+        # ===== TABLA CONCEPTO =====
+        anchos_c = [12, 18, 46, 18, 15, 22, 23, 32]
+        headers_c = ["Cant.", "Artículo", "Descripción", "Clave SAT", "Ud. SAT", "Precio Unitario", "Impuestos", "Importe"]
+        pdf.set_font("helvetica", "B", 7)
+        pdf.set_text_color(*verde_teal)
+        x_c = 12
+        for h_txt, w_col in zip(headers_c, anchos_c):
+            pdf.set_xy(x_c, pdf.get_y())
+            pdf.cell(w_col, 5, safe_str(h_txt), align="C", ln=0)
+            x_c += w_col
+        pdf.ln(5.5)
+        linea_divisora(gris_linea, 0.25)
+
+        pdf.set_fill_color(*gris_fila)
+        pdf.set_font("helvetica", "", 7)
+        pdf.set_text_color(*texto_oscuro)
+        y_fila = pdf.get_y() + 1
+        pdf.rect(12, y_fila, 186, 10, style="F")
+
+        valores_c = [
+            "1",
+            "GAS LP",
+            f"{desc_merc} ({cant_merc})",
+            prod_sat.split(" ")[0] if prod_sat else "15111510",
+            unid_sat.split(" ")[0] if unid_sat else "LTR",
+            "$0.00",
+            "$0.00",
+            "$0.00",
+        ]
+        x_c = 12
+        for val_txt, w_col in zip(valores_c, anchos_c):
+            pdf.set_xy(x_c + 0.5, y_fila + 1.5)
+            pdf.multi_cell(w_col - 1, 3.4, safe_str(val_txt), align="C")
+            x_c += w_col
+
+        pdf.set_y(y_fila + 12)
+        linea_divisora(gris_linea, 0.25)
+        pdf.ln(2)
+
+        # ===== NOTA Y TOTALES =====
+        y_tot = pdf.get_y()
+        pdf.set_xy(12, y_tot)
+        pdf.set_font("helvetica", "", 7)
+        pdf.set_text_color(*texto_oscuro)
+        pdf.multi_cell(
+            120,
+            3.6,
+            safe_str(
+                "Nota:\n"
+                "Cantidad en letra: Cero pesos 00/100 MXN\n"
+                "Método de pago: PUE - Pago en una sola exhibición\n"
+                "Forma de pago: 03 - Transferencia electrónica de fondos   Exportación: No aplica\n"
+                "Moneda: MXN   Tipo Cambio: $1.00   Cond. Pago: -\n"
+                "Complemento Carta Porte 2.0\n"
+                "Transporte Internacional: No"
+            ),
+        )
+
+        pdf.set_xy(135, y_tot)
+        pdf.set_font("helvetica", "", 7.5)
+        for lbl_t, val_t in [("Subtotal", "$0.00"), ("IVA Trasladado (16%)", "$0.00"), ("Total", "$0.00")]:
+            pdf.set_x(135)
+            pdf.cell(35, 4.5, safe_str(lbl_t), align="R", ln=0)
+            pdf.set_font("helvetica", "B" if lbl_t == "Total" else "", 8.5 if lbl_t == "Total" else 7.5)
+            pdf.cell(28, 4.5, safe_str(val_t), align="R", ln=1)
+            pdf.set_font("helvetica", "", 7.5)
+
+        # ===== UBICACIONES =====
+        titulo_seccion("Ubicaciones")
+        pdf.set_font("helvetica", "B", 7)
+        pdf.set_text_color(*texto_oscuro)
+        pdf.cell(24, 4, safe_str("Tipo Ubicación"), ln=0)
+        pdf.cell(56, 4, safe_str("ID Ubicación"), ln=0)
+        pdf.cell(42, 4, safe_str("RFC Remitente Dest."), ln=0)
+        pdf.cell(64, 4, safe_str("Nombre Remitente Dest."), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        pdf.cell(24, 4.5, safe_str("Origen"), ln=0)
+        pdf.cell(56, 4.5, safe_str(origen_dir[:38]), ln=0)
+        pdf.cell(42, 4.5, safe_str(origen_rfc), ln=0)
+        pdf.cell(64, 4.5, safe_str(origen_nom), ln=1)
+
+        pdf.set_font("helvetica", "B", 7)
+        pdf.cell(38, 4, safe_str("Fecha/Hora Salida/Llegada"), ln=0)
+        pdf.cell(42, 4, safe_str("Distancia Recorrida"), ln=0)
+        pdf.cell(106, 4, safe_str("Domicilio"), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        pdf.cell(38, 4.5, safe_str(fecha_sal), ln=0)
+        pdf.cell(42, 4.5, safe_str("SIN DEFINIR"), ln=0)
+        pdf.cell(106, 4.5, safe_str(origen_dir), ln=1)
+
+        pdf.ln(1.5)
+        pdf.set_font("helvetica", "B", 7)
+        pdf.cell(24, 4, safe_str("Tipo Ubicación"), ln=0)
+        pdf.cell(56, 4, safe_str("ID Ubicación"), ln=0)
+        pdf.cell(42, 4, safe_str("RFC Remitente Dest."), ln=0)
+        pdf.cell(64, 4, safe_str("Nombre Remitente Dest."), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        pdf.cell(24, 4.5, safe_str("Destino"), ln=0)
+        pdf.cell(56, 4.5, safe_str(destino_dir[:38]), ln=0)
+        pdf.cell(42, 4.5, safe_str(dest_rfc_txt), ln=0)
+        pdf.cell(64, 4.5, safe_str(destino_nom), ln=1)
+
+        pdf.set_font("helvetica", "B", 7)
+        pdf.cell(38, 4, safe_str("Fecha/Hora Salida/Llegada"), ln=0)
+        pdf.cell(42, 4, safe_str("Distancia Recorrida"), ln=0)
+        pdf.cell(106, 4, safe_str("Domicilio"), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        pdf.cell(38, 4.5, safe_str(fecha_lleg), ln=0)
+        pdf.cell(42, 4.5, safe_str("SIN DEFINIR"), ln=0)
+        pdf.cell(106, 4.5, safe_str(destino_dir), ln=1)
+
+        # ===== MERCANCÍAS =====
+        titulo_seccion("Mercancías")
+        pdf.set_font("helvetica", "B", 7)
+        pdf.cell(38, 4, safe_str("Peso Bruto Total"), ln=0)
+        pdf.cell(35, 4, safe_str("Unidad Peso"), ln=0)
+        pdf.cell(113, 4, safe_str("Núm. Mercancias"), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        peso_bruto_txt = peso_merc if peso_merc and peso_merc != "N/A" else cant_merc
+        pdf.cell(38, 4.5, safe_str(peso_bruto_txt), ln=0)
+        pdf.cell(35, 4.5, safe_str("LTR" if "Autotanque" in tipo_uni else "KGM"), ln=0)
+        pdf.cell(113, 4.5, safe_str("1"), ln=1)
+
+        pdf.set_font("helvetica", "B", 7)
+        pdf.cell(50, 4, safe_str("Descripcion"), ln=0)
+        pdf.cell(34, 4, safe_str("Cantidad"), ln=0)
+        pdf.cell(28, 4, safe_str("Clave Unidad"), ln=0)
+        pdf.cell(36, 4, safe_str("Material Peligroso"), ln=0)
+        pdf.cell(38, 4, safe_str("Clave Material"), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        pdf.cell(50, 4.5, safe_str(desc_merc), ln=0)
+        pdf.cell(34, 4.5, safe_str(cant_merc), ln=0)
+        pdf.cell(28, 4.5, safe_str(unid_sat.split(" ")[0] if unid_sat else "LTR"), ln=0)
+        pdf.cell(36, 4.5, safe_str("Sí"), ln=0)
+        pdf.cell(38, 4.5, safe_str("1075"), ln=1)
+
+        pdf.set_font("helvetica", "B", 7)
+        pdf.cell(45, 4, safe_str("Peso en KG"), ln=0)
+        pdf.cell(141, 4, safe_str("Valor Mercancia"), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        pdf.cell(45, 4.5, safe_str(peso_merc if peso_merc and peso_merc != "N/A" else "-"), ln=0)
+        pdf.cell(141, 4.5, safe_str("$ 0"), ln=1)
+
+        # ===== AUTOTRANSPORTE FEDERAL =====
+        titulo_seccion("Autotransporte Federal")
+        pdf.set_font("helvetica", "B", 7)
+        pdf.cell(45, 4, safe_str("Tipo Permiso SCT"), ln=0)
+        pdf.cell(141, 4, safe_str("Núm. Permiso SCT"), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        pdf.cell(45, 4.5, safe_str("TPAF01" if "Autotanque" in tipo_uni else "TPXX00"), ln=0)
+        pdf.cell(141, 4.5, safe_str(permiso_sct), ln=1)
+
+        pdf.set_font("helvetica", "B", 7)
+        pdf.cell(34, 4, safe_str("Identificación Vehicular"), ln=0)
+        pdf.cell(44, 4, safe_str("Configuración Vehicular"), ln=0)
+        pdf.cell(36, 4, safe_str("Placa VM"), ln=0)
+        pdf.cell(72, 4, safe_str("Marca / Modelo / Eco"), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        pdf.cell(34, 4.5, safe_str(""), ln=0)
+        pdf.cell(44, 4.5, safe_str(tipo_uni), ln=0)
+        pdf.cell(36, 4.5, safe_str(placas_uni), ln=0)
+        pdf.cell(72, 4.5, safe_str(f"{marca_uni} | Eco: {eco_uni} | Cap: {cap_uni}"), ln=1)
+
+        pdf.set_font("helvetica", "B", 7)
+        pdf.cell(34, 4, safe_str("Seguros"), ln=0)
+        pdf.cell(44, 4, safe_str("Aseg. Responsabilidad Civil"), ln=0)
+        pdf.cell(36, 4, safe_str("Póliza Resp. Civil"), ln=0)
+        pdf.cell(38, 4, safe_str("Aseg. Medio Ambiente"), ln=0)
+        pdf.cell(34, 4, safe_str("Póliza Medio Ambiente"), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        pdf.cell(34, 4.5, safe_str(""), ln=0)
+        pdf.cell(44, 4.5, safe_str(aseg_uni), ln=0)
+        pdf.cell(36, 4.5, safe_str(poliza_uni), ln=0)
+        pdf.cell(38, 4.5, safe_str(aseg_uni), ln=0)
+        pdf.cell(34, 4.5, safe_str(poliza_uni), ln=1)
+
+        # ===== FIGURA TRANSPORTE =====
+        titulo_seccion("Figura Transporte - Tipos Figura")
+        pdf.set_font("helvetica", "B", 7)
+        pdf.cell(28, 4, safe_str("Tipo Figura"), ln=0)
+        pdf.cell(42, 4, safe_str("RFC Figura"), ln=0)
+        pdf.cell(42, 4, safe_str("Núm. Licencia"), ln=0)
+        pdf.cell(74, 4, safe_str("Nombre Figura"), ln=1)
+
+        pdf.set_font("helvetica", "", 7)
+        pdf.cell(28, 4.5, safe_str(f"01 ({tipo_lic})"), ln=0)
+        pdf.cell(42, 4.5, safe_str(chofer_rfc), ln=0)
+        pdf.cell(42, 4.5, safe_str(num_lic), ln=0)
+        pdf.cell(74, 4.5, safe_str(chofer_nom), ln=1)
+
+        # ===== OBSERVACIONES =====
+        titulo_seccion("OBSERVACIONES")
+        pdf.set_font("helvetica", "", 7.5)
+        pdf.multi_cell(
+            186,
+            4.2,
+            safe_str(
+                f"FOLIO: {folio_val} | UNIDAD: {tipo_uni} ({eco_uni}) | PLACAS: {placas_uni}\n"
+                f"OPERADOR: {chofer_nom} | LICENCIA: {num_lic}\n"
+                f"CARGA: {cant_merc}"
+            ),
+        )
+        pdf.ln(3)
+        linea_divisora(verde_teal, 0.45)
         pdf.ln(3)
 
-        seccion_pdf("6. DESCRIPCIÓN Y CLAVES DE LA MERCANCÍA")
-        pdf.set_font("helvetica", "", 8)
-        pdf.cell(0, 5, safe_str(f"Producto: {d.get('desc_mercancia', '')} | Clave SAT: {d.get('clave_prod_sat', '')}"), ln=1)
-
-        peso_val = d.get("peso_mercancia", "")
-        if peso_val and peso_val != "N/A":
-            pdf.cell(95, 5, safe_str(f"Cantidad: {d.get('cantidad_mercancia', '')} ({d.get('clave_unidad_sat', '')})"), ln=0)
-            pdf.cell(95, 5, safe_str(f"Peso Total: {peso_val}"), ln=1)
-        else:
-            pdf.cell(0, 5, safe_str(f"Cantidad: {d.get('cantidad_mercancia', '')} ({d.get('clave_unidad_sat', '')})"), ln=1)
-
-        pdf.ln(4)
-
-        seccion_pdf("7. VALIDACIÓN Y VERIFICACIÓN OPERATIVA")
+        # ===== PIE CON QR EN EL HUECO IZQUIERDO =====
         enlace_qr = f"FOLIO:{folio_val}|EMPRESA:{razon_social}"
         qr_path = generar_qr_tempfile(enlace_qr)
-        y_inicial = pdf.get_y()
+        y_pie = pdf.get_y()
+        if y_pie + 42 > pdf.page_break_trigger:
+            pdf.add_page()
+            y_pie = pdf.get_y()
 
         if qr_path and os.path.exists(qr_path):
             try:
-                pdf.image(qr_path, x=15, y=y_inicial, w=38)
+                pdf.image(qr_path, x=14, y=y_pie, w=32)
             except Exception:
                 pass
-            pdf.set_x(56)
-            pdf.set_font("helvetica", "B", 8)
-            pdf.cell(0, 4, safe_str(f"Folio: {folio_val}"), ln=1)
-            pdf.set_x(56)
-            pdf.set_font("helvetica", "", 7)
-            pdf.cell(0, 4, safe_str("Estatus de Verificación: DOCUMENTO REGISTRADO"), ln=1)
-            pdf.set_x(56)
-            pdf.cell(0, 4, safe_str(f"Permiso Distribución Gas LP: {d.get('num_permiso_sct', '')}"), ln=1)
-            pdf.set_x(56)
-            pdf.multi_cell(0, 4, safe_str("Este documento ampara el traslado operado con las especificaciones técnicas requeridas."))
 
-        y_actual = pdf.get_y()
-        y_limite_qr = y_inicial + 40
-        if y_actual < y_limite_qr:
-            pdf.set_y(y_limite_qr)
+        pdf.set_xy(50, y_pie + 1)
+        pdf.set_font("helvetica", "", 7)
+        pdf.set_text_color(*texto_oscuro)
+        pdf.multi_cell(
+            92,
+            3.8,
+            safe_str(
+                "Este documento es una representación impresa de Carta Porte.\n"
+                f"Folio: {folio_val}\n"
+                f"Empresa: {razon_social}\n"
+                "Estatus de Verificación: DOCUMENTO REGISTRADO"
+            ),
+        )
+
+        pdf.set_xy(145, y_pie + 1)
+        pdf.set_font("helvetica", "B", 7)
+        pdf.multi_cell(
+            53,
+            3.8,
+            safe_str(
+                f"Folio: {folio_val}\n"
+                f"Unidad: {eco_uni}\n"
+                "Versión: 2.0"
+            ),
+        )
 
         out = pdf.output(dest="S")
         if isinstance(out, str):
